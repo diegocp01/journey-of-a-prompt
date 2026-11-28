@@ -10,6 +10,8 @@ export function createNarration(status) {
   const audio = new Audio();
   audio.preload = "auto";
   let language, screen, phase = "idle", attempt = 0, afterIntro;
+  // While the screen is black between scenes, a new clip waits and starts once the picture is back.
+  let held = false, pending = false, holdTimer;
 
   function setPhase(next) {
     phase = next;
@@ -59,7 +61,17 @@ export function createNarration(status) {
       screen = nextScreen;
       afterIntro = undefined;
       audio.src = new URL(`../assets/narration/${language}/${recording.id}.mp3`, import.meta.url).href;
-      play();
+      if (held) { pending = true; setPhase("starting"); } else play();
+    },
+    hold() {
+      held = true;
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => this.release(), 3000); // never stay silent if the scene change is cut short
+    },
+    release() {
+      clearTimeout(holdTimer);
+      held = false;
+      if (pending) { pending = false; play(); }
     },
     startIntro(advance) {
       // Browsers that require a gesture get their first audible play in this

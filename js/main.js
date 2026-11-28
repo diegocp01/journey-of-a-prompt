@@ -1190,7 +1190,11 @@ function placeAt(i,P=POSE[i]){
   lockGoal=lockOn=(i<=3||i===HOME)?1:0;
   for(let k=0;k<TRAIL;k++) hero.position.toArray(trailPos,k*3);
 }
-function fade(cb){const f=$("fade");f.style.background="#000";f.style.opacity=1;at(.36,()=>{cb();f.style.opacity=0;});}
+/* black between scenes; a new voice clip waits until the next picture has been drawn */
+function fade(cb){
+  const f=$("fade");f.style.background="#000";f.style.opacity=1;narration.hold();
+  at(.36,()=>{cb();f.style.opacity=0;requestAnimationFrame(()=>requestAnimationFrame(()=>narration.release()));});
+}
 function flash(cb){const f=$("fade");f.style.background="#e9e2ff";f.style.opacity=1;at(.36,()=>{cb();f.style.opacity=0;});}
 
 /* =====================================================================
@@ -1314,6 +1318,7 @@ function go(i,cut){
   clearTasks();
   done=false;replayed=false;subNote="";sub=0;busy=true;beat=-1;item=0;fin=0;boost=1.5;
   current=i;
+  if(!cinematic) narration.hold();
   setTimer(T[i]);renderHUD();
   if(!cinematic){
     fade(()=>{
@@ -1531,6 +1536,28 @@ canvas.addEventListener("pointerup",e=>{
   const o=pick(e);if(o) o.userData.tap();
 });
 
+/* what is switched on in each part of the world, from where the camera is.
+   Used every frame, and by the warm-up below so it prepares exactly what each screen will draw. */
+function zoneVis(zn){
+  const c=camera.position,Z=ZONES[zn];
+  // Each miniature or explanatory stage has its own lights and scenery.
+  // Skip the physical world, including its shadow casters, when it is offstage.
+  world.visible=zn==="room"||zn==="out"||zn==="dc"||zn==="sea";
+  landscape.visible=zn!=="sea" && (zn!=="dc"||c.x<306);
+  introFx.root.visible=zn==="intro";
+  deskLight.visible=zn==="room";
+  sun.castShadow=world.visible && Z.sun>0 || zn==="intro";
+  ms.visible=zn==="model";
+  scene.environment=(zn==="out"||zn==="room"||zn==="sea")&&skyEnv?skyEnv:roomEnv;
+  if((zn==="tunnel")!==tunnelFx.root.visible) tunnelFx.show(zn==="tunnel");
+  skyGroup.visible=zn==="out"||zn==="room";
+  setShadowExt(zn==="room"?6:45);
+  writingDesk.updateView(camera,zn==="room");
+  seaLabel.visible=zn==="sea";
+  roofHardware.visible=c.x>240&&c.x<445&&zn!=="dc";
+  dataHallFittings.visible=c.x>249&&c.x<410&&Math.abs(c.z)<45&&c.y<14;
+}
+
 /* =====================================================================
    FRAME LOOP
    ===================================================================== */
@@ -1645,36 +1672,26 @@ function step(dt,draw){
   const zn=zoneOf(camera.position),Z=ZONES[zn],k=1-Math.exp(-dt*(zn==="sea"?9:4));
   // Each miniature or explanatory stage has its own lights and scenery.
   // Skip the physical world, including its shadow casters, when it is offstage.
-  world.visible=zn==="room"||zn==="out"||zn==="dc"||zn==="sea";
-  landscape.visible=zn!=="sea" && (zn!=="dc"||camera.position.x<306);
-  introFx.root.visible=zn==="intro";
-  deskLight.visible=zn==="room";
-  sun.castShadow=world.visible && Z.sun>0 || zn==="intro";
+  zoneVis(zn);
   zoneCur.fog.lerp(zoneCol.set(Z.fog),k);
   ["den","sun","hemi","fill","exp"].forEach(key=>{zoneCur[key]+=(Z[key]-zoneCur[key])*k;});
-  ms.visible=zn==="model";
-  const openAir=zn==="out"||zn==="room"||zn==="sea";
   zoneCur.env+=(Z.env-zoneCur.env)*k;
-  scene.environment=openAir&&skyEnv?skyEnv:roomEnv;scene.environmentIntensity=zoneCur.env;
+  scene.environmentIntensity=zoneCur.env;
   updateWater(amb,camera);
   scene.fog.color.copy(zoneCur.fog);bgColor.copy(zoneCur.fog);scene.fog.density=zoneCur.den;
   scene.background=zn==="intro"?introBg:bgColor;
   /* inside the cable: the ride is only there while the camera is, with a much wider view for the feeling of speed */
-  const inTube=zn==="tunnel";
-  if(inTube!==tunnelFx.root.visible) tunnelFx.show(inTube);
-  if(!inTube) tunnelFov=0;
+  if(zn!=="tunnel") tunnelFov=0;
   const fovNow=(camera.aspect<1?60:45)+(camera.aspect<1?38:52)*tunnelFov;
   if(Math.abs(camera.fov-fovNow)>.01){camera.fov=fovNow;camera.updateProjectionMatrix();}
   /* cable lights are strong in the dark and quiet in daylight, where a bright glow looks painted on */
   dayK+=((zn==="out"||zn==="room"?1:0)-dayK)*k;
   cableMat.emissiveIntensity=1.5-1.15*dayK;pulses.material.emissiveIntensity=3.6-2.5*dayK;
   sun.intensity=zoneCur.sun;hemi.intensity=zoneCur.hemi;fill.intensity=zoneCur.fill;renderer.toneMappingExposure=zoneCur.exp;
-  skyGroup.visible=zn==="out"||zn==="room";skyGroup.position.copy(camera.position);
-  setShadowExt(zn==="room"?6:45);
-  writingDesk.updateView(camera,zn==="room");
+  skyGroup.position.copy(camera.position);
   sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(SUN_DIR,140);
   fill.position.copy(focus);
-  seaLabel.visible=zn==="sea";fill.position.y+=zn==="model"?5:2.6;fill.position.z+=zn==="model"?7:0;
+  fill.position.y+=zn==="model"?5:2.6;fill.position.z+=zn==="model"?7:0;
   if(zn==="sea"){
     // A cool survey light just above the moving camera reveals near-field
     // colour; distance fog absorbs it along the cable.
@@ -1683,8 +1700,6 @@ function step(dt,draw){
   }
 
   /* ambient life */
-  roofHardware.visible=camera.position.x>240&&camera.position.x<445&&zn!=="dc";
-  dataHallFittings.visible=camera.position.x>249&&camera.position.x<410&&Math.abs(camera.position.z)<45&&camera.position.y<14;
   if(dataHallFittings.visible) tickGate(secState==="ok",dt);
   curves.forEach((c,ci)=>{for(let j=0;j<7;j++){c.getPointAt((amb*(.05+ci*.004)+j/7+ci*.13)%1,tmpV);dummy.position.copy(tmpV);dummy.scale.setScalar(1-.45*dayK);dummy.rotation.set(0,0,0);dummy.updateMatrix();pulses.setMatrixAt(ci*7+j,dummy.matrix);}});
   pulses.instanceMatrix.needsUpdate=true;
@@ -1715,4 +1730,80 @@ applyLanguage();
 placeAt(0);
 showIntro();
 frame();
+/* While the opening screen is up, quietly prepare every place the tour visits (its shaders, shadows and pictures),
+   so no screen change freezes on a black or half-drawn picture. Each view is drawn once, tiny and off screen.
+   It repeats a few times while models finish loading; later rounds cost almost nothing. */
+{
+  const warmRT=new THREE.WebGLRenderTarget(64,64),look=V(0,0,0);
+  const P=p=>[p.cam,p.look];
+  const VIEWS=[
+    P(POSE[0]),P(POSE[HOME]),[[1.3,1.5,.1],[2.7,1.7,0]],                    /* the phone, the room */
+    P(POSE[1]),[[32.4,23.3,-4.9],[44,26.5,-8]],[[40.6,3.6,-.4],[45.4,1,-5.4]], /* the air, the tower, its cabinet */
+    P(POSE[2]),[[140,-3.4,2.6],[160,-10.7,0]],[[190,-11.6,3.4],[193,-13.4,0]],[[252,2.6,3],[262,1,0]], /* the shore, the sea floor */
+    [[TUNNEL_AT.x,0,0],[TUNNEL_AT.x+6,0,0]],                                 /* inside the cable */
+    [[280,12,18],[306,2,0]],P(POSE[3]),[[303.4,2.6,1.8],[312,2.5,0]],P(GPU_POSE), /* the data center, outside and in */
+    [[MX,ROW_Y+1,14],[MX,ROW_Y,0]],                                          /* inside the AI */
+    [[GC.x,GC.y+8,GC.z+34],[GC.x,GC.y,GC.z]]                                 /* the planet */
+  ];
+  const extras=()=>[chart,arcGroup,cells,...stamps].filter(Boolean); /* rebuilt when the language changes */
+  const view=([c,l])=>{
+    camera.position.set(...c);look.set(...l);camera.lookAt(look);camera.updateMatrixWorld();
+    const zn=zoneOf(camera.position);
+    zoneVis(zn);updateWater(amb,camera);
+    globe.visible=camera.position.x>1900;
+    extras().forEach(o=>{o.userData.warmWas??=o.visible;o.visible=zn==="model"||o.userData.warmWas;});
+    sun.target.position.copy(look);sun.position.copy(look).addScaledVector(SUN_DIR,140);sun.target.updateMatrixWorld();
+  };
+  /* the frame loop puts everything else back on the next frame; these few are not touched by it */
+  const restore=()=>{extras().forEach(o=>{if(o.userData.warmWas===undefined) return;o.visible=o.userData.warmWas;delete o.userData.warmWas;});globe.visible=false;camera.position.copy(camBase);};
+  /* things the story only shows later (inside a part of the world that is on) are switched on for a moment too.
+     Parts switched off for this view stay off, and so does anything holding a light, so the lighting matches the screen. */
+  const zoneParts=new Set([world,landscape,introFx.root,ms,skyGroup,roofHardware,dataHallFittings,tunnelFx.root,globe,seaLabel]);
+  const hasLight=o=>{let l=false;o.traverse(c=>{if(c.isLight) l=true;});return l;};
+  const unhide=()=>{
+    const shown=[];
+    const walk=o=>{
+      for(const c of o.children){
+        if(c.isLight) continue;
+        if(!c.visible){if(zoneParts.has(c)||hasLight(c)) continue;c.visible=true;shown.push(c);}
+        walk(c);
+      }
+    };
+    walk(scene);
+    return ()=>shown.forEach(o=>{o.visible=false;});
+  };
+  /* send every picture to the graphics card ahead of time, a few at a time */
+  const uploadAll=()=>new Promise(done=>{
+    const seen=new Set(),list=[];
+    scene.traverse(o=>{
+      const ms=Array.isArray(o.material)?o.material:o.material?[o.material]:[];
+      ms.forEach(m=>Object.values(m).forEach(v=>{if(v&&v.isTexture&&!v.isRenderTargetTexture&&!seen.has(v)&&v.image){seen.add(v);list.push(v);}}));
+    });
+    let i=0;
+    const next=()=>{
+      if(!introOn||i>=list.length) return done();
+      for(let n=0;n<4&&i<list.length;n++){try{renderer.initTexture(list[i]);}catch(e){}i++;}
+      setTimeout(next,30);
+    };
+    next();
+  });
+  let busyWarm=false,runs=0;
+  const warm=()=>{
+    if(!introOn||busyWarm) return;
+    busyWarm=true;runs++;
+    /* first build every shader in the background (each view has its own lights and shadows), then draw each view once */
+    const ready=VIEWS.map(v=>{view(v);const back=unhide();const r=renderer.compileAsync(scene,camera);back();restore();return r;});
+    Promise.all(ready).catch(()=>{}).then(uploadAll).then(()=>new Promise(done=>{
+      let i=0;
+      const next=()=>{
+        if(!introOn||i>=VIEWS.length) return done();
+        view(VIEWS[i++]);
+        const rt=renderer.getRenderTarget();renderer.setRenderTarget(warmRT);renderer.render(scene,camera);renderer.setRenderTarget(rt);
+        restore();setTimeout(next,60);
+      };
+      next();
+    })).finally(()=>{busyWarm=false;if(introOn&&runs<8) setTimeout(warm,3000);});
+  };
+  setTimeout(warm,1200);
+}
 window.__journey={intro:()=>introOn,showIntro,setThumb:p=>setThumb(p),tap:p=>{tapFx=p;redrawPhone();},HP,hand:()=>hand?.rig()??photoGrip,showGlobe,hideGlobe,renderer,composer,sky:()=>skyInfo,modelInfo,placed,camBase,lookGoal,lookCur,scene,THREE,go,mainAction,setSub,tick:(sec)=>{for(let t=0;t<sec;t+=.04) step(.04,false);step(.04,true);},state:()=>({auto,capDur,item,fin,globeOn,current,sub,done,busy,replayed,beat,waiting,stepping,gates:gates.length,clock,cam:camBase.toArray(),hero:hero.position.toArray()})};
