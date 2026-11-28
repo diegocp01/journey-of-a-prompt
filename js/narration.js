@@ -10,8 +10,6 @@ export function createNarration(status) {
   const audio = new Audio();
   audio.preload = "auto";
   let language, screen, phase = "idle", attempt = 0, afterIntro;
-  // While the screen is black between scenes, a new clip waits and starts once the picture is back.
-  let held = false, pending = false, holdTimer;
 
   function setPhase(next) {
     phase = next;
@@ -42,7 +40,7 @@ export function createNarration(status) {
   }
   document.addEventListener("click", retry);
   document.addEventListener("keyup", retry);
-  audio.addEventListener("error", () => { if (audio.error) setPhase("error"); });
+  audio.addEventListener("error", () => { if (phase !== "awaiting-picture" && phase !== "painted" && audio.error) setPhase("error"); });
   audio.addEventListener("ended", () => {
     if (!audio.ended) return;
     setPhase("ended");
@@ -54,29 +52,37 @@ export function createNarration(status) {
   return {
     total: narrationLines.length,
     get waitingForEnd() { return phase !== "ended" && phase !== "error"; },
+    get pendingCue() { return phase === "awaiting-picture" ? narrationLines[screen - 1].id : null; },
     setScreen(nextLanguage, nextScreen) {
       if (language === nextLanguage && screen === nextScreen) return;
+      ++attempt;
+      audio.pause();
       const recording = narrationLines[nextScreen - 1];
       language = nextLanguage;
       screen = nextScreen;
       afterIntro = undefined;
       audio.src = new URL(`../assets/narration/${language}/${recording.id}.mp3`, import.meta.url).href;
-      if (held) { pending = true; setPhase("starting"); } else play();
+      setPhase("awaiting-picture");
     },
-    hold() {
-      held = true;
-      clearTimeout(holdTimer);
-      holdTimer = setTimeout(() => this.release(), 3000); // never stay silent if the scene change is cut short
-    },
-    release() {
-      clearTimeout(holdTimer);
-      held = false;
-      if (pending) { pending = false; play(); }
+    pictureDrawn() {
+      if (phase !== "awaiting-picture") return;
+      setPhase("painted");
+      const request = attempt;
+      // The canvas and the caption from this draw get a paint opportunity
+      // before play(). A jump or language change invalidates this callback.
+      requestAnimationFrame(() => {
+        if (request === attempt && phase === "painted") play();
+      });
     },
     startIntro(advance) {
       // Browsers that require a gesture get their first audible play in this
       // click. Finish the introduction and take that same Start press forward.
-      if (afterIntro) return;
+      if (afterIntro) {
+        // A second deliberate Start tap can move past the playing introduction.
+        afterIntro = undefined;
+        advance();
+        return;
+      }
       if (phase === "blocked" || phase === "error" || (phase === "starting" && audio.paused)) {
         afterIntro = advance;
         if (audio.error) audio.load();

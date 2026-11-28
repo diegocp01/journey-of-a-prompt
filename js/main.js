@@ -45,11 +45,11 @@ const DNS_ROWS=[["maps.example","203.0.113.20"],["mail.example","198.51.100.7"],
 let lang=new URLSearchParams(location.search).get("lang")==="es"?"es":"en",ui=appCopy[lang];
 let current=0,sub=0,done=false,busy=false,replayed=false,subNote="",beat=-1,item=0,fin=0;
 const MODEL=4,HOME=5;
-const BEATS=[[0,6.2],[0],[0,6],[0,5],null,[0]];
+const BEATS=[[0,6.2],[0],[0,1.05],[0,5],null,[0]];
 /* when the next short line of a step appears (story seconds from the start of the action) */
 /* story time in each beat when its picture is done and the main button turns on */
-const READY=[[2,10.9],[8.6],[2,12.4],[3.8,13.3],null,[1.2]];
-const ITEMS=[[[3,5.3],[8.7,10.9]],[[3.5,5.8]],[[3.5],[9.2,11.8]],[[3],[9.6,11.8]],null,[[1.6]]];
+const READY=[[2,10.9],[8.6],[1,4.5],[3.1,7.9],null,[1.2]];
+const ITEMS=[[[3,5.3],[8.7,10.9]],[[3.5,5.8]],[[],[4.7,7.1]],[[3],[7.55,9.15]],null,[[1.6]]];
 const beatTimes=i=>BEATS[i];
 const $=id=>document.getElementById(id);
 const narration=createNarration($("voiceStatus"));
@@ -68,7 +68,7 @@ const TMS=[[0,.001,.002],[.003,.01],[.012,.03,.05],[.06,.08,.1],null,[19.95,20]]
 /* clock-driven task list (cancellable, pauses with the render loop) */
 let clock=0,tasks=[],temps=[];
 /* pacing: the story clock runs slowly and stops at every gate until the viewer taps Continue */
-let amb=0,rate=.6,boost=1,realSpeed=false,gates=[],waiting=false,stepping=false,softs=[],readUntil=0,openAt=Infinity,endAt=0;
+let amb=0,rate=1,boost=1,realSpeed=false,gates=[],waiting=false,stepping=false,softs=[],readUntil=0,openAt=Infinity,endAt=0;
 function gate(delay,fn,label){gates.push({t:clock+delay-.001,fn,label});gates.sort((a,b)=>a.t-b.t);}
 function release(){if(!waiting) return;waiting=false;const g=gates.shift();if(g.fn) g.fn();renderHUD();}
 function at(delay,fn){tasks.push({start:clock+delay,dur:0,fn});}
@@ -799,6 +799,19 @@ const routeCurve=new THREE.CatmullRomCurve3(arcPts(HOME_LL,FAR_LL,64,.085)),ROUT
 const routeTube=new THREE.Mesh(new THREE.TubeGeometry(routeCurve,ROUTE_SEG,.05,6),E(0xffc23a,3));
 const routePulse=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffe2a0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
 let web,spaceStars;
+function endpointMarker(color){
+  const icon=canvasTex(80,80,g=>{
+    for(const [radius,fill] of [[35,"#142038"],[29,"white"],[22,color]]){
+      g.beginPath();g.arc(40,40,radius,0,2*Math.PI);g.fillStyle=fill;g.fill();
+    }
+  });
+  icon.redraw();
+  const marker=new THREE.Sprite(new THREE.SpriteMaterial({map:icon.tex,transparent:true,depthWrite:false,fog:false,toneMapped:false}));
+  marker.name="Route endpoint";
+  marker.scale.setScalar(.42);
+  marker.renderOrder=4;
+  return marker;
+}
 function setRoute(p){routeP=p;routeTube.geometry.setDrawRange(0,Math.floor(ROUTE_SEG*p)*36);}
 function setWeb(p){webP=p;web.geometry.setDrawRange(0,Math.floor(web.userData.n*p)*2);}
 {
@@ -806,7 +819,10 @@ function setWeb(p){webP=p;web.geometry.setDrawRange(0,Math.floor(web.userData.n*
   routeTube.geometry.setDrawRange(0,0);globe.add(routeTube);
   routePulse.scale.setScalar(1.5);routePulse.visible=false;globe.add(routePulse);
   [[HOME_LL,"you"],[FAR_LL,"dcs"]].forEach(([p,key],i)=>{
-    const dot=new THREE.Mesh(new THREE.SphereGeometry(.09,12,12),E(0xffffff,3));dot.position.copy(ll(p[0],p[1],GR*1.014));globe.add(dot);
+    // Dark rims keep both endpoints legible over bright cloud and land.
+    const dot=endpointMarker(i ? "#ffb84f" : "#53cfff");
+    dot.position.copy(ll(p[0],p[1],GR*1.035));
+    globe.add(dot);
     const sp=textSprite(ui.labels[key],1.15,{plain:true});sp.material.fog=false;sp.material.depthTest=false;sp.renderOrder=5;sp.userData.anchor=ll(p[0],p[1],GR*1.03);sp.userData.nat=sp.scale.clone();
     const set0=sp.userData.set;sp.userData.set=t=>{set0(t);sp.userData.nat=sp.scale.clone();};
     globe.add(sp);labels.push({sp,key});globeLabels.push(sp);
@@ -1022,7 +1038,7 @@ function selectAttention(f){
   });
   subNote=ui.attention(ui.tokens[f].word,ui.relations[f].label);renderHUD();
 }
-let modelPan=0;
+let modelPan=0, patternsVisible=false;
 function modelCam(lookX,lookY,dist,dur){
   const generation=++modelPan;
   const cam=V(MX+lookX,lookY+.5,dist),look=V(MX+lookX,lookY,0);
@@ -1068,10 +1084,11 @@ function setSub(k){
   }
   if(k===1){
     setCells(()=>0);
-    tween(.2,1.4,p=>setCells(c=>clamp01(p*2.4-c.delay*2)));
-    softs.push(clock+2.8);at(2.8,()=>selectFingerprint(3));
+    patternsVisible=false;
+    tween(.05,.85,p=>{setCells(c=>clamp01(p*2.4-c.delay*2));patternsVisible=p>.35;});
+    softs.push(clock+2.8);at(2.8,()=>{if(!subNote) selectFingerprint(3);});
   }
-  if(k===2){softs.push(clock+2.8);at(2.8,()=>selectAttention(4));}
+  if(k===2){at(.12,()=>{if(!subNote) selectAttention(3);});}
   if(k===3){
     chartBars.forEach(({b,len,p},i)=>{
       b.scale.x=.001;p.visible=false;
@@ -1083,7 +1100,7 @@ function setSub(k){
   if(k===4){
     const pieces=[...tok,...ans];
     ans.forEach((s,j)=>{
-      const t0=1.8+(j?.5+j:0),i=5+j;
+      const t0=.15+(j?.85+j*.65:0),i=5+j;
       if(j===0) softs.push(clock+t0+.8);
       at(t0,()=>{ring.visible=true;});
       tween(t0,.8,p=>{
@@ -1095,7 +1112,7 @@ function setSub(k){
       if(j===0) gate(t0+1.4,null,ui.again);
     });
     busy=true;stepping=true;
-    at(1.8+.5+(ans.length-1)+1.3,()=>{busy=false;stepping=false;renderHUD();});
+    at(.15+.85+(ans.length-1)*.65+1.3,()=>{busy=false;stepping=false;renderHUD();});
   }
   setTimer([.3,2,6,12,19.8][k]);
   renderHUD();
@@ -1114,10 +1131,9 @@ const POSE=[
   null,
   {hero:[1.475,1.035,-.07],cam:[1.2,1.035,.05],look:[1.5,.975,-.012]}
 ];
-const TRAVEL=[null,
-  {env:[[1.9,1.5,0],[2.7,1.7,0]],cam:[[1.3,1.5,.1],[2.3,1.75,.1]],dur:2.4},
-  {env:[[55,.9,-3],[70,1,-1.5],[85,1,-3.4],[100,1.1,0]],cam:[[52,3,3],[66,3,2.4],[80,3.4,2.4],[96,4.2,3.2]],dur:5},
-  {env:[[285,3,0],[298,2,0]],cam:[[274,4.6,3],[292,3,1.6]],dur:4}
+const TRAVEL=[null,null,
+  {env:[[55,.9,-3],[70,1,-1.5],[85,1,-3.4],[100,1.1,0]],cam:[[52,3,3],[66,3,2.4],[80,3.4,2.4],[96,4.2,3.2]],dur:1.25},
+  {env:[[285,3,0],[298,2,0]],cam:[[274,4.6,3],[292,3,1.6]],dur:1.65}
 ];
 const homePath=new THREE.CatmullRomCurve3([[1.5,1.03,-.13],[1.9,1.5,0],[2.7,1.7,0],[8,3.6,0],[40,14,-2],[80,7,0],[118,3.5,0],[130,.8,0],[150,-8,0],[190,-12.3,0],[230,-8,0],[250,.8,0],[263,3,0],[285,3,0],[298,2,0],[306,1.8,0],[313.5,1.6,0],[316,1.6,2.6],[319,1.6,2.6],[339.74,1.52,3.32]].map(v3),false,"catmullrom",.35);
 const HOME_LEN=homePath.getLength();
@@ -1190,12 +1206,13 @@ function placeAt(i,P=POSE[i]){
   lockGoal=lockOn=(i<=3||i===HOME)?1:0;
   for(let k=0;k<TRAIL;k++) hero.position.toArray(trailPos,k*3);
 }
-/* black between scenes; a new voice clip waits until the next picture has been drawn */
-function fade(cb){
-  const f=$("fade");f.style.background="#000";f.style.opacity=1;narration.hold();
-  at(.36,()=>{cb();f.style.opacity=0;requestAnimationFrame(()=>requestAnimationFrame(()=>narration.release()));});
+// A brief translucent flash marks the fiber and chip cuts. The old picture
+// remains on screen until the next one draws, even during cold shader compilation.
+function flash(cb){
+  cb();
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    $("fade").animate([{opacity:.12},{opacity:0}],{duration:140});
 }
-function flash(cb){const f=$("fade");f.style.background="#e9e2ff";f.style.opacity=1;at(.36,()=>{cb();f.style.opacity=0;});}
 
 /* =====================================================================
    STOP LOGIC
@@ -1222,14 +1239,14 @@ const actions=[
     for(let i=1;i<=N;i++) at(.4+1.5*i/N,()=>{stage.n=i;stageTex.redraw();});
     at(6.2,()=>{stage.ghost=0;stageTex.redraw();});
     for(let k=1;k<=18;k++) at(6.3+k*.11,()=>{stage.scr=Math.ceil(N*k/18);stage.seed=k;stageTex.redraw();});
-    for(let k=1;k<=6;k++) at(8.7+k*.06,()=>{stage.lock=k/6;stage.seed++;stageTex.redraw();});
+    for(let k=1;k<=6;k++) at(6.2+k*.05,()=>{stage.lock=k/6;stage.seed++;stageTex.redraw();});
     tween(9.4,.55,p=>{stageScale=1-p;},ease);
     at(9.7,()=>{stageGoal=0;lockGoal=1;showHero(1,.6);});
     travel({delay:9.4,env:[[1.42,1.03,0]],cam:[[1.1,1.06,.03]],look:[1.42,1.03,0],dur:1.4});
     return 10.95;
   },
   ()=>{ /* the envelope turns into waves, the tower catches them and turns them into light in the cable */
-    tween(0,.4,p=>{heroVis=1-p;},ease);
+    heroVis=0;
     tween(0,.4,p=>{waveOn=p;});
     for(let n=0;n<12;n++) at(.1+n*.28,()=>emitWave(hero.position,1.5,1.5));
     /* one steady shot: the camera flies right behind the waves, on the same line toward the tower,
@@ -1241,42 +1258,39 @@ const actions=[
     travel({delay:7.7,env:[[44.8,.9,-5.5],[47.8,.5,-5.45]],dur:.9,follow:false});
     return 9;
   },
-  ()=>{ /* the internet: one second inside the glass thread as the message itself, then the envelope crosses the sea floor in two legs */
+  ()=>{ /* a glass-fiber rush, then a tracked crossing of the sea floor */
     const tmp=V(0,0,0);
-    fade(()=>{
-      hideGlobe();heroVis=0;hero.position.set(TUNNEL_AT.x+40,0,0);
-      camBase.copy(TUNNEL_AT);lookGoal.set(TUNNEL_AT.x+6,0,0);lookCur.copy(lookGoal);
-      tunnelFov=.55;tunnelSpeed=1.3;
-      tween(0,.5,p=>{tunnelFov=.55+.45*p;},ease);
-      setLegend(true);
-    });
-    let home=null,cc=null;
+    hideGlobe();heroVis=0;hero.position.set(TUNNEL_AT.x+40,0,0);
+    camBase.copy(TUNNEL_AT);lookGoal.set(TUNNEL_AT.x+6,0,0);lookCur.copy(lookGoal);
+    tunnelFov=.55;tunnelSpeed=1.3;
+    tween(0,.5,p=>{tunnelFov=.55+.45*p;},ease);
+    setLegend(true);
+    // After the one-second rush, hold the glass in view until Continue.
+    tween(.65,.35,p=>{tunnelSpeed=1.3-p*1.05;},ease);
+    let coastCamera;
     const rideTo=p=>{
-      cc.getPointAt(p,camBase);
+      coastCamera.getPointAt(p,camBase);
       cableSurfaceAt(clamp01(p*.96+.03),tmp);
       const contact=onSeabed(tmp.x);
       tmp.y+=(1-contact)*.24;
-      hero.position.lerpVectors(home,tmp,smooth(0,.07,p));
+      hero.position.copy(tmp);
       lookGoal.copy(hero.position);
       lookGoal.y+=.24*contact;
       lookCur.lerp(lookGoal,.5);
     };
-    /* after about one second of that view, a flash of light, and we are outside watching the envelope run along the cable */
-    at(1,()=>flash(()=>{
-      placeAt(2);heroDark=0;
-      home=hero.position.clone();
-      cc=new THREE.CatmullRomCurve3([camBase.clone(),...[[124,3.2,2.6],[140,-3.4,2.6],[165,-10.3,3],[190,-11.6,3.4],[215,-10.3,3],[240,-3.4,2.6],[252,2.6,3],[257,4.2,3.6]].map(v3)],false,"catmullrom",.35);
-      /* first leg: from the shore down to the deep sea floor, slowing to a stop there */
-      tween(.1,4.3,p=>rideTo(.5*p),t=>1-(1-t)*(1-t));
-      /* the speed shows next to the light for a moment, then goes away */
-      speedLabel.visible=true;tween(1,.5,p=>{speedLabel.material.opacity=p;});tween(3.4,.6,p=>{speedLabel.material.opacity=1-p;});at(4,()=>{speedLabel.visible=false;});
+    at(1.05,()=>flash(()=>{
+      placeAt(2);heroDark=0;setLegend(false);
+      coastCamera=new THREE.CatmullRomCurve3([camBase.clone(),...[[124,3.2,2.6],[140,-3.4,2.6],[165,-10.3,3],[190,-11.6,3.4],[215,-10.3,3],[240,-3.4,2.6],[252,2.6,3],[257,4.2,3.6]].map(v3)],false,"catmullrom",.35);
+      // Start at the submerged cable and finish on the rising continental slope.
+      // The fish and cable remain visible if the viewer stays to listen.
+      rideTo(.23);
+      tween(0,6.1,p=>rideTo(.23+.57*p),ease);
+      speedLabel.visible=true;
+      tween(.1,.4,p=>{speedLabel.material.opacity=p;});
+      tween(2.4,.5,p=>{speedLabel.material.opacity=1-p;});
+      at(2.9,()=>{speedLabel.visible=false;});
     }));
-    /* second leg, on the next tap: up the far slope toward the other shore */
-    at(6,()=>{setLegend(false);});
-    tween(6.05,5.5,p=>{if(cc) rideTo(.5+.42*p);},t=>t<.3?t*t/.51:(2*t-.3)/1.7);
-    at(11.6,()=>fade(()=>showGlobe("web")));
-    at(14.4,()=>{hero.position.set(263,3,0);camBase.set(258.2,4.3,3.2);lookGoal.set(263,3,0);lookCur.copy(lookGoal);});
-    return 15;
+    return 7.8;
   },
   ()=>{ /* data center: the door checks and unlocks, then through the hall to the chips */
     secState="checking";secTex.redraw();
@@ -1293,10 +1307,10 @@ const actions=[
       tween(0,8.4,()=>{const k=pop*heroS/4;sp.scale.set(W*k,Hh*k,1);sp.position.copy(hero.position);sp.position.y+=.16*heroS;});
     });
     at(5,()=>greenMats.forEach(m=>m.emissiveIntensity=3));
-    travel({delay:5,env:[[313.2,1.7,0],[316,1.6,2.6],[319.5,1.6,2.6],[330,1.7,2.6],GPU_POSE.hero],cam:[[306.5,2.6,-1.2],[310.9,2.4,-.4],[316,2,2.5],[326,2.1,2.5],[336,1.9,2.3],GPU_POSE.cam],look:GPU_POSE.look,dur:4});
-    chips.forEach((c,k)=>tween(8.4+k*.07,.35,p=>{c.material.emissiveIntensity=3.2*p;}));
-    at(9.6,()=>{if(sp) sp.visible=false;showChipLesson(ui,"gpu");stageFit();});
-    return 14.4;
+    travel({delay:5,env:[[313.2,1.7,0],[316,1.6,2.6],[319.5,1.6,2.6],[330,1.7,2.6],GPU_POSE.hero],cam:[[306.5,2.6,-1.2],[310.9,2.4,-.4],[316,2,2.5],[326,2.1,2.5],[336,1.9,2.3],GPU_POSE.cam],look:GPU_POSE.look,dur:2});
+    chips.forEach((c,k)=>tween(6.65+k*.07,.35,p=>{c.material.emissiveIntensity=3.2*p;}));
+    at(7.55,()=>{if(sp) sp.visible=false;showChipLesson(ui,"gpu");stageFit();});
+    return 9.95;
   },
   null,
   ()=>{ /* the envelope is unlocked on the phone and the whole answer lands at once */
@@ -1311,27 +1325,31 @@ const actions=[
   }
 ];
 
+function departPhone(){
+  // Give “no cable plugged into your phone” a shot of the actual handset.
+  // The viewer sends the radio signal from here on the next tap.
+  placeAt(0);busy=false;renderHUD();
+}
 function go(i,cut){
   if(i<0||i>HOME) return;
   introOn=false;
-  const cinematic=!cut&&i===current+1,wasGlobe=globeOn;
+  const cinematic=!cut&&i===current+1;
   clearTasks();
   done=false;replayed=false;subNote="";sub=0;busy=true;beat=-1;item=0;fin=0;boost=1.5;
   current=i;
-  if(!cinematic) narration.hold();
   setTimer(T[i]);renderHUD();
+  hideGlobe();resetStop(i);
+  if(i===1){
+    if(!cinematic){resetStop(0);phoneState.mode="sent";redrawPhone();}
+    departPhone();return;
+  }
   if(!cinematic){
-    fade(()=>{
-      hideGlobe();resetStop(i);
-      if(i===MODEL){lockGoal=lockOn=0;setSub(0);return;}
-      placeAt(i);
-      if(i===2) showGlobe("route");
-      busy=false;renderHUD();
-    });
+    if(i===MODEL){lockGoal=lockOn=0;setSub(0);return;}
+    placeAt(i);
+    if(i===2) showGlobe("route");
+    busy=false;renderHUD();
     return;
   }
-  if(wasGlobe) fade(hideGlobe);
-  resetStop(i);
   if(i===MODEL){ /* dive into a chip */
     travel({env:[[GX+.02,1.3,3.5]],cam:[[340.15,1.36,2.9],[GX-.12,1.3,3.46]],look:[GX+.1,1.27,3.6],dur:1.7,follow:false});
     tween(.6,1,p=>{heroVis=1-p;});
@@ -1349,8 +1367,7 @@ function go(i,cut){
   }
   const t=TRAVEL[i],P=POSE[i];
   travel({env:[...t.env,P.hero],cam:[...t.cam,P.cam],look:P.look,dur:t.dur});
-  if(i===2){at(t.dur+.3,()=>fade(()=>{showGlobe("route");busy=false;renderHUD();}));return;}
-  at(t.dur,()=>{busy=false;renderHUD();});
+  at(t.dur,()=>{if(i===2) showGlobe("route");busy=false;renderHUD();});
 }
 function runAction(){
   busy=true;stepping=true;beat=0;item=0;boost=1;
@@ -1375,13 +1392,13 @@ function mainAction(){
     if(current===0){busy=true;renderHUD();tween(0,.4,p=>setThumb(p),ease);tween(.3,.42,p=>{tapFx=p;redrawPhone();});at(.74,()=>{tapFx=0;runAction();});tween(.8,.4,p=>setThumb(1-p),ease);return;}
     runAction();return;
   }
-  if(current===HOME){if(replayed){busy=true;renderHUD();fade(showIntro);}else replay();return;}
+  if(current===HOME){if(replayed){showIntro();}else replay();return;}
   go(current+1);
 }
 /* the closing: one second, then the 1858 comparison, then who owns it all */
 function finale(){
   busy=true;fin=0;openAt=clock+2;endAt=clock+7.2;renderHUD();
-  at(1.2,()=>fade(()=>showGlobe("web")));
+  at(1.2,()=>showGlobe("web"));
   at(2,()=>renderHUD());
   [3.4,7.2].forEach((t,j)=>{softs.push(clock+t);at(t,()=>{fin=j+1;if(j) busy=false;renderHUD();});});
 }
@@ -1389,7 +1406,7 @@ let liveTimer=null;
 function back(){
   if(introOn) return;
   if(current===MODEL){sub>0?setSub(sub-1):go(3,true);return;}
-  if(current===0&&beat<0){busy=true;renderHUD();fade(showIntro);return;}
+  if(current===0&&beat<0){showIntro();return;}
   go(beat>=0?current:current-1,true);
 }
 /* the opening screen: only the title, the model of the trip, and Start */
@@ -1558,6 +1575,34 @@ function zoneVis(zn){
   dataHallFittings.visible=c.x>249&&c.x<410&&Math.abs(c.z)<45&&c.y<14;
 }
 
+// The caption can change before the camera arrives. Arm the recording on
+// selection, then start it from the first drawn frame containing its subject.
+function showsNarratedSubject(cue,zone){
+  switch(cue){
+    case "intro": return introFx.root.visible && !$("loading");
+    case "send": return zone==="room" && phoneState.mode==="draft" && stageOn<.1;
+    case "binary": return stagePlane.visible && stageOn>.7 && stage.n>=3;
+    case "lock": return (stagePlane.visible && stage.lock>=.5) || (heroVis>.7 && lockOn>.9 && stageOn<.1);
+    case "wireless": return zone==="room" && stageOn<.15;
+    case "radio": return (waveCore.visible && camBase.x>=15) || towerCab.l.intensity>0;
+    case "route": return globe.visible && !webOn && globeLabels.every(label=>label.visible);
+    case "fiber": return tunnelFx.root.visible;
+    case "seafloor": return zone==="sea" && heroVis>.5;
+    case "data-center": return zone==="dc" && !globe.visible;
+    case "security": return zone==="dc" && secState==="checking";
+    case "gpu": return !$("chipLesson").hidden && !!$("chipLesson").querySelector(".chip-flow");
+    case "tokens": return !$("chipLesson").hidden && !!$("chipLesson").querySelector(".token-key");
+    case "meaning": return ms.visible && cells.visible && patternsVisible;
+    case "attention": return ms.visible && arcGroup.visible && arcGroup.children.some(o=>o.geometry?.drawRange.count>0 && o.geometry.type==="TubeGeometry");
+    case "scores": return ms.visible && chart.visible && chartBars[1].p.visible;
+    case "predict": return ms.visible && ans[0].visible && ans[0].scale.x>.3;
+    case "loop": return ms.visible && ans.at(-1).visible && ans.at(-1).scale.x>.3;
+    case "home": return world.visible && heroVis>.5 && (zone==="dc" || zone==="room" || zone==="out" || zone==="sea");
+    case "answer": return zone==="room" && (envelopeHinge.rotation.x<-.1 || phoneState.words.length>0);
+    case "recap": return realSpeed || (replayed && globe.visible);
+  }
+}
+
 /* =====================================================================
    FRAME LOOP
    ===================================================================== */
@@ -1588,6 +1633,8 @@ function step(dt,draw){
     }
     if(pr!==lastP){lastP=pr;mb.style.setProperty("--p",pr.toFixed(3));}
   }
+  // The wide cable map follows the fish and seabed the guide is describing.
+  if(current===2 && done && !globeOn && !narration.waitingForEnd) showGlobe("web");
   if(liveTimer!==null) showTimer(Math.min(20,(clock-liveTimer)*20));
 
   /* hero */
@@ -1718,6 +1765,8 @@ function step(dt,draw){
   if(!draw) return;
   if(world.visible) updateScans(camera,renderer.domElement.height,zn==="room");
   composer.render();
+  const cue=narration.pendingCue;
+  if(cue && showsNarratedSubject(cue,zn)) narration.pictureDrawn();
   if(first){first=false;const l=$("loading");l.style.opacity=0;setTimeout(()=>l.remove(),700);}
 }
 
@@ -1792,8 +1841,19 @@ frame();
     if(!introOn||busyWarm) return;
     busyWarm=true;runs++;
     /* first build every shader in the background (each view has its own lights and shadows), then draw each view once */
-    const ready=VIEWS.map(v=>{view(v);const back=unhide();const r=renderer.compileAsync(scene,camera);back();restore();return r;});
-    Promise.all(ready).catch(()=>{}).then(uploadAll).then(()=>new Promise(done=>{
+    // Yield between views so Start can interrupt preparation immediately.
+    const compileView=async()=>{
+      for(const v of VIEWS){
+        if(!introOn) return;
+        view(v);const back=unhide();
+        let ready;
+        try { ready=renderer.compileAsync(scene,camera); }
+        finally { back();restore(); }
+        await ready;
+        await new Promise(resolve=>setTimeout(resolve,0));
+      }
+    };
+    compileView().catch(()=>{}).then(uploadAll).then(()=>new Promise(done=>{
       let i=0;
       const next=()=>{
         if(!introOn||i>=VIEWS.length) return done();

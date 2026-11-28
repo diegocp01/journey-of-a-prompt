@@ -7,7 +7,7 @@ button{font:inherit;color:inherit}
 .vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.28) 100%)}
 .shade{position:fixed;left:0;right:0;top:0;height:36%;pointer-events:none;background:linear-gradient(rgba(6,22,54,.62),rgba(6,22,54,.3) 50%,transparent)}
 .shade-b{position:fixed;left:0;right:0;bottom:0;height:20%;pointer-events:none;background:linear-gradient(transparent,rgba(6,18,44,.5))}
-#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .32s ease}
+#fade{position:fixed;inset:0;background:#e9e2ff;opacity:0;pointer-events:none}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#05060c;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:.8rem;color:#aab6d6;text-align:center;padding:20px;transition:opacity .6s ease}
 
 /* HUD in a liquid-glass style: clear capsules that blur what is behind them */
