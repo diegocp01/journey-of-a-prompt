@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 import {paintPhone,phoneLayout} from './phone-screen.js';
+import {cableShip} from './cable-ship.js';
 import {detailMiniatures} from './intro-miniatures.js';
 
 export const INTRO_AT = new THREE.Vector3(-2000, 0, 0);
@@ -96,6 +97,7 @@ export function createIntro(scene, glow, copy) {
   const dcLight = new THREE.PointLight(0x35d6ff, 6, 10, 2); dcLight.position.set(5.2, 2.4, 2.4); root.add(dcLight);
 
   detailMiniatures(root, phone, tower, dc);
+  const rockShip = cableShip(root);
 
   /* ---- the road the message takes ---- */
   const air = new THREE.CatmullRomCurve3([V(-6.0, 3.75, .25), V(-4.9, 4.75, .12), V(-3.4, 4.7, .03), V(-2.4, 3.9, 0)], false, 'centripetal');
@@ -121,6 +123,7 @@ export function createIntro(scene, glow, copy) {
   const letter=new THREE.Sprite(new THREE.SpriteMaterial({map:paper,transparent:true,depthWrite:false,toneMapped:false}));
   letter.scale.set(1.12,.76,1);root.add(letter);
   function tick(t) {
+    rockShip(t);
     path.getPointAt((t*.085+.08)%1,letter.position);
     letter.position.y+=.4;letter.position.z+=.25;
     /* packets of gold light leave the phone one after another; blue ones come back */

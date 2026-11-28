@@ -731,10 +731,27 @@ export function inCottageParcel(worldX,worldZ) {
     (Math.abs(worldZ)<48 && Math.abs(worldX-cottageRoadZ(-worldZ))<4.20);
 }
 
+// A tile covers about three metres of road. The aggregate, old wheel paths and
+// tar repairs are baked into one mipmapped surface so they recede in the flyover.
+function residentialAsphalt() {
+  const c=document.createElement('canvas');c.width=512;c.height=512;
+  const g=c.getContext('2d'),pixels=g.createImageData(512,512),rand=seed(8462);
+  for(let y=0;y<512;y++) for(let x=0;x<512;x++) {
+    const cross=y/512, wheel=Math.cos((cross-.25)*Math.PI*8);
+    const wear=4*Math.max(wheel,0)**3+3*Math.cos(y*Math.PI/256)+2*Math.sin(x*Math.PI/128+y*Math.PI/256);
+    const v=105+wear+(rand()-.5)*24+(rand()>.97?24:0), idx=(y*512+x)*4;
+    pixels.data.set([v+2,v,v-2,255],idx);
+  }
+  g.putImageData(pixels,0,0);
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=8;
+  return matte(0xc4c3bc,.96,{map:tex});
+}
+
 function neighborhood(street, m) {
   const rnd=seed(1871),lanes=group(street);
   const slate=matte(0x576069,.86),ochre=matte(0xc0a381),blue=matte(0x738d96),walk=matte(0xbab8aa,.96);
-  const road=matte(0x575958,.97),cedar=matte(0x9a7661,.94);
+  const road=residentialAsphalt(),cedar=matte(0x9a7661,.94);
   // A quiet residential street crosses the approach. The office path meets
   // the sidewalk at its real end. Every steep roof stays outside the fly-in.
   function strip(offset,width,y,mat){
@@ -753,6 +770,22 @@ function neighborhood(street, m) {
     for(let i=-28;i<=29;i++){
       const x=i*1.6,z=cottageRoadZ(x)+side*3.26;
       box(lanes,x,.082,z,.013,.002,1.34,m.edging).rotation.y=-Math.atan(.0026*(x+2));
+    }
+  }
+  const iron=matte(0x4c4c46,.76,{metalness:.27}), slots=matte(0x232726,.96);
+  for(const x of [-36,-9,16,37]) {
+    const side=x<0?-1:1, z=cottageRoadZ(x)+side*2.23;
+    const drain=group(lanes,x,.016,z,-Math.atan(.0026*(x+2)));
+    box(drain,0,.009,0,.80,.018,.32,iron);
+    for(let k=0;k<11;k++) box(drain,-.331+k*.066,.020,0,.036,.004,.245,slots);
+  }
+  for(const x of [-18,4,27]) {
+    const z=cottageRoadZ(x)-.58;
+    turned(lanes,x,.021,z,.335,.335,.015,slots,32);
+    turned(lanes,x,.036,z,.298,.298,.018,iron,32);
+    for(let k=-3;k<=3;k++) {
+      const length=2*Math.sqrt(.255**2-(k*.06)**2);
+      box(lanes,x,.047,z+k*.06,length,.006,.012,slots).rotation.y=-.05;
     }
   }
   batch(lanes);

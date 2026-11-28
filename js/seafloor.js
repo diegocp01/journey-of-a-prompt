@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { driftingOctopuses } from './deep-sea-octopus.js';
 import { createOceanFish } from './ocean-fish.js';
 import { createBenthicSkates } from './benthic-skate.js';
 
@@ -622,6 +623,7 @@ export function createOceanHabitat(scene, random, instances, glow) {
   const fishRoot = new THREE.Group();
   scene.add(fishRoot);
   const swim = createOceanFish(fishRoot, bedHeight, random);
+  const drift = driftingOctopuses(fishRoot, bedHeight);
   const glide = createBenthicSkates(fishRoot, bedHeight);
   const positions = [];
   for (let i = 0; i < 2300; i++) {
@@ -658,6 +660,7 @@ export function createOceanHabitat(scene, random, instances, glow) {
       for (const band of bands) band.group.visible = Math.abs(band.x - cameraX) < 47;
       swim(t, cameraX);
       glide(t, cameraX);
+      drift(t);
       time.value = t;
     }
   };

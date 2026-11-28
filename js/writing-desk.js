@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {fitDesk, addDimmer, addBookmark} from './desk-joinery.js';
 import { oliveBranches } from './desk-olive.js';
+import { readingGlasses } from './desk-reading-glasses.js';
 import { buildRouter } from './desk-router.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 
@@ -499,6 +500,9 @@ export function createWritingDesk(scene, pmrem) {
   oliveVase(vase);
   const wifi = group('Ceramic white Wi-Fi router', 0.115);
   buildRouter(wifi, brass);
+  const notebook = group('Reading glasses', 0.253);
+  notebook.rotation.y = -.23;
+  readingGlasses(notebook, brass, reflections);
 
   // Indirect light from the concealed LED grazes the plaster most strongly at its top.
   const plaster = surface(1024, 256, (x, y, rand) => {
@@ -542,6 +546,7 @@ export function createWritingDesk(scene, pmrem) {
   for (const [p, w, d, radius, penumbra] of [
     [taskLamp, 0.08, 0.08, 0.04, 0.009],
     [book, 0.22, 0.112, 0.003, 0.008],
+    [notebook, 0.158, 0.102, 0.003, 0.004],
     [wifi, 0.198, 0.087, 0.017, 0.011],
     [vase, 0.081, 0.074, 0.036, 0.011],
   ]) {
@@ -586,6 +591,7 @@ export function createWritingDesk(scene, pmrem) {
       for (const [prop, x] of [
         [taskLamp, -0.451],
         [book, -0.259 - 0.07 * compact],
+        [notebook, -0.275 + 0.075 * compact],
         [wifi, 0.35 + 0.01 * compact],
       ]) {
         prop.position.x = x * spread;

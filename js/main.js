@@ -30,7 +30,7 @@ import {createHomeDetails,inCottageParcel} from './home.js';
 import {seaY,bedHeight} from './seafloor.js';
 import {armouredCableMaterial} from './subsea-hardware.js';
 import {showChipLesson, hideChipLesson} from './chip-lesson.js';
-import {rackFront, rackRear, acceleratorRack, securityVestibule, serviceAisle, chillerGuards, facilityEntrance} from './data-center.js';
+import {lobbyTerrazzo, rackFront, rackRear, acceleratorRack, securityVestibule, serviceAisle, chillerGuards, facilityEntrance} from './data-center.js';
 import {tokenHousing, fingerprintSockets, scoreTracks, patternBoard, displayCell} from './model-pieces.js';
 
 /* =====================================================================
@@ -358,7 +358,7 @@ const inlandFiberPoints=[[43,.1,-7],[55,.1,-3.2],[70,.1,-1.6],[80,.1,-3.6],[90,.
     plant("fern_02",m=>scatter(landscape,m,spread(90,1.1,2)));
     plant("shrub_03",m=>scatter(landscape,m,spread(60,1.2,2.2)));
     /* mossy rocks, one at each spot */
-    model("rock_moss_set_01",m=>scatter(landscape,m,[[24,-22],[60,-19],[58,9],[26,12],[12,-17],[-9,14],[254,-19],[256,20],[84,-24],[100,13],[33,-2],[51,-12],[70,6],[18,-9],[8,12],[90,-9]].map(([x,z])=>({x,z,rot:R()*6.28,s:.6+R()*.7,y:-.12})),{maxTris:11500}));
+    model("rock_moss_set_01",m=>scatter(landscape,m,[[24,-22],[60,-19],[58,9],[26,12],[12,-17],[-9,14],[254,-19],[256,20],[84,-24],[100,13],[33,-2],[51,-12],[70,6],[18,-9],[8,12],[90,-9]].filter(([x,z])=>clear(x,z)).map(([x,z])=>({x,z,rot:R()*6.28,s:.6+R()*.7,y:-.12})),{maxTris:11500}));
     /* gravel inside the fenced yard */
     const gv=canvasTex(256,256,(g,w,h)=>{g.fillStyle="#8d8a84";g.fillRect(0,0,w,h);for(let i=0;i<5200;i++){const v=90+Math.floor(R()*110);g.fillStyle=`rgb(${v},${v-3},${v-8})`;const r=1+R()*2.6;g.beginPath();g.ellipse(R()*w,R()*h,r,r*(.6+R()*.4),R()*3,0,7);g.fill();}});
     gv.redraw();gv.tex.wrapS=gv.tex.wrapT=THREE.RepeatWrapping;gv.tex.repeat.set(9,8);
@@ -596,7 +596,7 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
   g.fillText(ui.labels.dc.split("").join(" "),w/2,h/2+6);
 });
 {
-  const fac=pbr(M(0x262d3f,{r:.6,m:.2}),"concrete_wall_008",{tint:0x5d6680}),inw=pbr(M(0x1b2233,{r:.75}),"concrete_wall_008",{tint:0x4a5270}),flo=M(0x0f131c,{r:.2,m:.55,env:1.1}),cyan=E(0x35d6ff,2.2);
+  const fac=pbr(M(0x262d3f,{r:.6,m:.2}),"concrete_wall_008",{tint:0x5d6680}),inw=pbr(M(0x1b2233,{r:.75}),"concrete_wall_008",{tint:0x4a5270}),flo=lobbyTerrazzo(),cyan=E(0x35d6ff,2.2);
   const apron=new THREE.Mesh(new THREE.PlaneGeometry(40,30),pbr(M(0x3b3f47,{r:.9}),"asphalt_02",{rough:true,repeat:[10,7.5]}));apron.rotation.x=-Math.PI/2;apron.position.set(281,-.005,0);apron.receiveShadow=true;world.add(apron);
   /* shell */
   bx(300,300.4,0,12,-25,-2,fac,{tile:5});bx(300,300.4,0,12,2,25,fac,{tile:5});bx(300,300.4,4,12,-2,2,fac,{tile:5});
@@ -647,7 +647,7 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
   model("security_camera_01",m=>{[[304.5,-5.95,0],[304.5,5.95,Math.PI]].forEach(([x,z,r])=>{const c=m.clone();c.position.set(x,4.2,z);c.rotation.y=r;dataHallFittings.add(c);});placed.cam=m;});
   const hallBox=(x0,x1,y0,y1,z0,z1,mat,opts)=>bx(x0,x1,y0,y1,z0,z1,mat,{parent:dataHallFittings,...opts});
   /* lobby */
-  hallBox(300.4,318,-.1,.02,-6,6,flo,{cast:false});hallBox(318,399.6,-.1,.02,-25,25,M(0x141922,{r:.3,m:.4,env:.9}),{cast:false});
+  hallBox(300.4,318,-.1,.02,-6,6,flo,{cast:false,tile:1.2});hallBox(318,399.6,-.1,.02,-25,25,M(0x141922,{r:.3,m:.4,env:.9}),{cast:false});
   hallBox(300.4,318,0,5,-6.2,-6,inw,{cast:false,tile:5});hallBox(300.4,318,0,5,6,6.2,inw,{cast:false,tile:5});
   [[-25,-4.6],[-3,-1.4],[.2,1.8],[3.4,25]].forEach(([a,b])=>hallBox(318,318.3,0,5,a,b,inw,{cast:false,tile:5}));
   const lanes=[-3.8,-.6,2.6];
@@ -980,7 +980,7 @@ const ms=new THREE.Group();ms.position.set(MX,0,0);scene.add(ms);
   lx.forEach((x,c)=>{for(let k=0;k<7;k++){d.position.set(x,1.2+k*1.5,-16);d.updateMatrix();nodes.setMatrixAt(c*7+k,d.matrix);if(c<3) for(let j=0;j<7;j++) lp.push(x,1.2+k*1.5,-16,lx[c+1],1.2+j*1.5,-16);}});
   ms.add(nodes);
   const lg=new THREE.BufferGeometry();lg.setAttribute("position",new THREE.Float32BufferAttribute(lp,3));
-  ms.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x8174bd,transparent:true,opacity:.14})));
+  ms.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x8174bd,transparent:true,opacity:.086})));
 }
 patternBoard(ms);
 const words=new THREE.Group();ms.add(words);

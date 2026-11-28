@@ -128,8 +128,8 @@ export function createTunnel(scene, glow) {
     const az=.58+k*1.23, cy=Math.cos(az), cz=Math.sin(az);
     for(let i=-1;i<14;i++){
       const x=i*5.85+k*1.7;
-      const side=i%2===0?.91:-.91;
-      p.push(new THREE.Vector3(x,side*cy+.10,side*cz));
+      const side=i%2===0?1.115:-1.115;
+      p.push(new THREE.Vector3(x,side*cy,side*cz));
     }
     const path=new THREE.CurvePath();
     for(let i=1;i<p.length;i++)path.add(new THREE.LineCurve3(p[i-1],p[i]));
@@ -148,12 +148,43 @@ export function createTunnel(scene, glow) {
           #include <colorspace_fragment>
         }`,
     });
-    const trace=new THREE.Mesh(new THREE.TubeGeometry(path,112,.007,5,false),glowMat);
+    const trace=new THREE.Mesh(new THREE.TubeGeometry(path,112,.010,6,false),glowMat);
     trace.renderOrder=3;traced.add(trace);
+    // Where the ray meets the glass, its footprint stretches along the wall
+    // at the angle of incidence. Each patch is curved onto that same surface.
+    const positions=[],uvs=[],indices=[];
+    for(const contact of p.slice(1,-1)){
+      const base=positions.length/3, angle=Math.atan2(contact.z,contact.y);
+      for(let v=0;v<=6;v++)for(let u=0;u<=8;u++){
+        const x=u/4-1,y=v/3-1,theta=angle+y*.093;
+        positions.push(contact.x+x*.52,1.113*Math.cos(theta),1.113*Math.sin(theta));
+        uvs.push(x,y);
+        if(v && u){const n=base+v*9+u;indices.push(n-10,n-1,n,n-10,n,n-9);}
+      }
+    }
+    const patches=new THREE.BufferGeometry();
+    patches.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    patches.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));patches.setIndex(indices);
+    const contacts=new THREE.Mesh(patches,new THREE.ShaderMaterial({
+      uniforms:glowMat.uniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+      vertexShader:`varying vec2 footprint;varying float along;
+        void main(){footprint=uv;along=position.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`uniform float advance;uniform float offset;uniform float gold;varying vec2 footprint;varying float along;
+        void main(){
+          float r=dot(footprint,footprint);
+          float falloff=exp(-4.*r)*(1.-smoothstep(.72,1.,r));
+          float pulse=exp(-mod(advance*.8-along+offset,17.)*.87);
+          vec3 tint=mix(vec3(.15,.62,1.),vec3(1.,.58,.16),gold);
+          gl_FragColor=vec4(tint*(1.+2.1*pulse),falloff*(.55+.45*pulse)*(1.-smoothstep(18.,65.,along)));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }));
+    contacts.renderOrder=4;traced.add(contacts);
   }
   spin.add(traced);
 
-  // A glass/air boundary picks up a narrow reflection at grazing angles.
+  // The core/cladding boundary picks up a narrow reflection at grazing angles.
   // Angular bands simulate a refracted second image of the coloured fibres.
   const claddingGeo=new THREE.CylinderGeometry(1.12,1.12,112,80,1,true);
   claddingGeo.rotateZ(-Math.PI/2); claddingGeo.translate(48,0,0);

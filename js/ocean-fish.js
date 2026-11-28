@@ -371,6 +371,12 @@ export function createOceanFish(parent, bedHeight, random) {
     side: THREE.DoubleSide,
   });
   material.onBeforeCompile = (shader) => {
+    // Silver guanine scales catch a cool grazing highlight as a fish banks.
+    // Fins, eyes and lips use the neutral texel outside the body UV island.
+    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float flank=step(.02,vMapUv.x)*smoothstep(.12,.33,vMapUv.y)*(1.-smoothstep(.69,.87,vMapUv.y));
+      float grazing=pow(1.-clamp(abs(dot(normalize(vNormal),normalize(vViewPosition))),0.,1.),2.);
+      diffuseColor.rgb+=flank*grazing*vec3(.035,.074,.086);`);
     shader.uniforms.seaTime = clock;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float seaTime;')

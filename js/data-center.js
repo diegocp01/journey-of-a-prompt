@@ -23,6 +23,24 @@ function paint(w, h, draw) {
   return texture(c);
 }
 
+export function lobbyTerrazzo() {
+  const map=paint(384,384,g=>{
+    g.fillStyle='#797b78';g.fillRect(0,0,384,384);
+    let state=1308;
+    const rand=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+    const chips=['#94958d','#565d5b','#afb1a7','#676d69','#c2b9a1'];
+    for(let i=0;i<3900;i++){
+      const x=rand()*384,y=rand()*384,r=.4+rand()**3*2.8;
+      g.fillStyle=chips[Math.floor(rand()*chips.length)];
+      g.beginPath();g.moveTo(x-r,y);g.lineTo(x+r*.2,y-r*.7);
+      g.lineTo(x+r,y+r*.24);g.lineTo(x-r*.3,y+r*.68);g.fill();
+    }
+    g.strokeStyle='#505956';g.lineWidth=1.4;g.strokeRect(0,0,384,384);
+  });
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  return new THREE.MeshStandardMaterial({color:0x929792,map,roughness:.58,metalness:.08,envMapIntensity:.48});
+}
+
 // Shadows inside perforations, recessed drive sleds, slot catches, and port lights
 // are baked at full rack scale so a thousand distant units need no extra draws.
 export function rackFront() {
@@ -253,6 +271,32 @@ export function securityVestibule(scene, routeLight) {
       p.box(shell,x+.021,2.49,z+side*.018,.012,4.82,.015);
     }
     for (let laneZ of [.2, 3.4]) p.box(satin,7.93,1.5,side*laneZ,.08,2.97,.05);
+  }
+  // Backed oak fins sit in the two side bays of the vestibule. The wood is
+  // lit from a recessed head channel, fading into shadow towards the base.
+  const wash=paint(32,256,g=>{
+    const light=g.createLinearGradient(0,0,0,256);
+    light.addColorStop(0,'#f3bd7d');light.addColorStop(.14,'#bc8e61');
+    light.addColorStop(.48,'#856b57');light.addColorStop(1,'#5c5148');
+    g.fillStyle=light;g.fillRect(0,0,32,256);
+    for(let x=1;x<32;x+=3){g.fillStyle='rgba(58,36,22,.10)';g.fillRect(x,0,1,256);}
+  });
+  const oak=new THREE.MeshStandardMaterial({map:wash,roughness:.81,emissiveMap:wash,emissive:0x806342,emissiveIntensity:.58});
+  const reveal=steel(0x302f2c,.84,.09);
+  const diffuser=new THREE.MeshBasicMaterial({color:0xffdaa2});
+  for(const sign of sides) for(const bay of [-3.45,3.65]) {
+    const z=sign*5.855;
+    p.box(reveal,bay,2.19,z,2.72,3.78,.10);
+    for(let j=0;j<19;j++)p.box(oak,bay-1.27+j*.141,2.18,z-sign*.075,.085,3.66,.097);
+    p.box(shell,bay,4.10,z-sign*.06,2.83,.085,.23);
+    p.box(diffuser,bay,4.055,z-sign*.153,2.70,.023,.035);
+    p.box(satin,bay,.322,z-sign*.055,2.83,.08,.18);
+  }
+  // The rear wall frames the three operating lanes with two deeper reveals.
+  for(const z of [-5.18,4.45]) {
+    p.box(reveal,7.94,2.31,z,.11,4.51,1.36);
+    for(let j=0;j<10;j++)p.box(oak,7.844,2.32,z-.61+j*.135,.104,4.37,.073);
+    p.box(diffuser,7.78,4.49,z,.034,.028,1.22);
   }
   p.finish();
   const glass=new THREE.MeshPhysicalMaterial({color:0x9dc8cb,metalness:.08,roughness:.18,clearcoat:.75,transparent:true,opacity:.23,depthWrite:false,side:THREE.DoubleSide});

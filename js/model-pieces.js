@@ -68,6 +68,38 @@ export function scoreTracks(chart,x,choices) {
 export function patternBoard(ms) {
   // Beneath the projected vectors, bus traces turn through two 45° bends to
   // solder pads. The center stays quiet to keep the tokens visually dominant.
+  // The nodes plug into four vertical backplanes. Bevelled edges, etched
+  // paired traces and plated holes give the distant network a physical scale.
+  const c=document.createElement('canvas');c.width=256;c.height=512;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#21353e';ctx.fillRect(0,0,256,512);
+  for(let side of [-1,1]){
+    ctx.save();ctx.translate(128,0);ctx.scale(side,1);
+    for(let i=0;i<10;i++){
+      const x=22+i*8, y=16+i*21;
+      ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,y);
+      ctx.lineTo(x-14,y+14);ctx.lineTo(x-14,242+i*5);ctx.lineTo(x,256+i*5);
+      ctx.lineTo(x,512);ctx.strokeStyle=i%4?'#47615e':'#8b8161';ctx.lineWidth=2;ctx.stroke();
+      for(const yy of [y+20,344+i*10]){
+        ctx.beginPath();ctx.arc(x-14,yy,3,0,Math.PI*2);ctx.fillStyle='#a39771';ctx.fill();
+        ctx.beginPath();ctx.arc(x-14,yy,1.4,0,Math.PI*2);ctx.fillStyle='#20313a';ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  const laminate=new THREE.CanvasTexture(c);laminate.colorSpace=THREE.SRGBColorSpace;laminate.anisotropy=4;
+  laminate.wrapT=THREE.RepeatWrapping;laminate.repeat.y=3;
+  const chassis=[],boards=[],rails=[],terminals=[];
+  for(const x of [-15,-5,5,15]){
+    chassis.push([x,5.78,-16.61]);boards.push([x,5.78,-16.367]);
+    for(const side of [-1,1])rails.push([x+side*.82,5.78,-16.38]);
+    for(let k=0;k<7;k++)terminals.push([x,1.2+k*1.5,-16.28]);
+  }
+  ms.add(repeat(new RoundedBoxGeometry(1.78,11.38,.46,2,.11),alloy(0x344554),chassis),
+    repeat(new THREE.PlaneGeometry(1.52,11.10),new THREE.MeshStandardMaterial({map:laminate,
+      roughness:.58,metalness:.19,emissiveMap:laminate,emissive:0x475852,emissiveIntensity:.33}),boards),
+    repeat(new THREE.BoxGeometry(.047,11.1,.068),alloy(0x888778),rails),
+    repeat(new THREE.CylinderGeometry(.37,.40,.14,20).rotateX(Math.PI/2),alloy(0x283b48),terminals));
   const sockets=[];
   for (const x of [-15,-5,5,15]) for(let row=0;row<7;row++) sockets.push([x,1.2+row*1.5,-16.1]);
   ms.add(repeat(new THREE.TorusGeometry(.275,.038,6,16),alloy(0x887e9f),sockets));
