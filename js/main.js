@@ -792,12 +792,32 @@ function arcPts(a,b,n,lift){
   for(let i=0;i<=n;i++){const t=i/n;out.push(A.clone().multiplyScalar(Math.sin((1-t)*ang)/sn).addScaledVector(B,Math.sin(t*ang)/sn).multiplyScalar(GR*(1.012+lift*ang*Math.sin(Math.PI*t))));}
   return out;
 }
-let globeOn=false,webOn=false,gAng=0,routeP=0,webP=0;
+let globeOn=false,webOn=false,gAng=0,webP=0;
 const globeLabels=[],gTmp=V(0,0,0),gRight=V(1,0,0);
 const HOME_LL=[28.4,-81.5],FAR_LL=[39,-77.5],GDIR=ll(33.5,-75.5,1);
 const routeCurve=new THREE.CatmullRomCurve3(arcPts(HOME_LL,FAR_LL,64,.085)),ROUTE_SEG=120;
-const routeTube=new THREE.Mesh(new THREE.TubeGeometry(routeCurve,ROUTE_SEG,.05,6),E(0xffc23a,3));
-const routePulse=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffe2a0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+// Draw the traveling light inside the route itself. Its footprint follows the
+// curve and shares the route's depth at every camera angle.
+const routeMaterial=new THREE.ShaderMaterial({
+  uniforms:{head:{value:0},gold:{value:new THREE.Color(0xffbd48)},glint:{value:new THREE.Color(0xfff0c4)}},
+  vertexShader:`
+    varying float along;
+    void main(){
+      along=uv.x;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+  fragmentShader:`
+    varying float along;
+    uniform float head;
+    uniform vec3 gold,glint;
+    void main(){
+      float light=1.-smoothstep(0.,.10,abs(along-head));
+      gl_FragColor=vec4(mix(gold,glint,light)*1.6,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+});
+const routeTube=new THREE.Mesh(new THREE.TubeGeometry(routeCurve,ROUTE_SEG,.05,6),routeMaterial);
 let web,spaceStars;
 function endpointMarker(color){
   const icon=canvasTex(80,80,g=>{
@@ -812,12 +832,15 @@ function endpointMarker(color){
   marker.renderOrder=4;
   return marker;
 }
-function setRoute(p){routeP=p;routeTube.geometry.setDrawRange(0,Math.floor(ROUTE_SEG*p)*36);}
+function setRoute(progress){
+  routeTube.geometry.setDrawRange(0,Math.floor(ROUTE_SEG*progress)*36);
+  // Let the leading highlight settle into the destination when the trip arrives.
+  routeMaterial.uniforms.head.value=progress+.1*smooth(.9,1,progress);
+}
 function setWeb(p){webP=p;web.geometry.setDrawRange(0,Math.floor(web.userData.n*p)*2);}
 {
   addEarth(globe,GR);
   routeTube.geometry.setDrawRange(0,0);globe.add(routeTube);
-  routePulse.scale.setScalar(1.5);routePulse.visible=false;globe.add(routePulse);
   [[HOME_LL,"you"],[FAR_LL,"dcs"]].forEach(([p,key],i)=>{
     // Dark rims keep both endpoints legible over bright cloud and land.
     const dot=endpointMarker(i ? "#ffb84f" : "#53cfff");
@@ -1690,9 +1713,6 @@ function step(dt,draw){
       sp.position.copy(sp.userData.anchor).addScaledVector(gRight,sp.scale.x/2+.3*gf);
       sp.visible=!webOn&&gTmp.copy(sp.userData.anchor).normalize().dot(tmpV)>.3;
     });
-    routePulse.scale.setScalar(.03*gDist);
-    routePulse.visible=routeP>.08;
-    if(routePulse.visible) routeCurve.getPointAt(((amb*.16)%1)*routeP,routePulse.position);
   }
   const focus=globeOn?GC:lookCur;
   packets.forEach(p=>p.quaternion.copy(camera.quaternion));
