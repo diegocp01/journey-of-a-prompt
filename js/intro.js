@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 import {paintPhone,phoneLayout} from './phone-screen.js';
+import {buildRouter} from './desk-router.js';
 import {cableShip} from './cable-ship.js';
 import {detailMiniatures} from './intro-miniatures.js';
 
@@ -100,9 +101,12 @@ export function createIntro(scene, glow, copy) {
   const rockShip = cableShip(root);
 
   /* ---- the road the message takes ---- */
-  const air = new THREE.CatmullRomCurve3([V(-6.0, 3.75, .25), V(-4.9, 4.75, .12), V(-3.4, 4.7, .03), V(-2.4, 3.9, 0)], false, 'centripetal');
-  const ground = new THREE.CatmullRomCurve3([V(-2.4, 3.9, 0), V(-2.4, 2, 0), V(-2.36, .3, .05), V(-1.9, .13, .25), V(-.5, .13, 1.0), V(1.0, .13, .15), V(2.5, .13, -.85), V(3.7, .13, -.25), V(4.3, .3, 0), V(4.5, .52, 0)], false, 'centripetal');
-  const cablePts = ground.getPoints(120).filter(p => p.y < .2 || p.x > 3.9);
+  const gateway=new THREE.Group();
+  gateway.name='Home Wi-Fi router';gateway.position.set(-3.83,.055,.98);gateway.scale.setScalar(8);
+  buildRouter(gateway,steel);root.add(gateway);
+  const air = new THREE.CatmullRomCurve3([V(-6.0,2.82,.25), V(-5.3,2.95,.6), V(-4.47,2.27,.9), V(-3.83,.49,.98)],false,'centripetal');
+  const ground = new THREE.CatmullRomCurve3([V(-3.83,.49,.98),V(-3.8,.17,.59),V(-3.6,.13,.38),V(-2,.13,.4),V(-.5,.13,1),V(1,.13,.15),V(2.5,.13,-.85),V(3.7,.13,-.25),V(4.3,.3,0),V(4.5,.52,0)],false,'centripetal');
+  const cablePts=ground.getPoints(120);
   const cable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cablePts), 140, .055, 8), mat(0, {e: 0x35d6ff, ei: 1.5}));
   root.add(cable);
   const path = new THREE.CurvePath(); path.add(air); path.add(ground);
