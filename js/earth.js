@@ -62,7 +62,7 @@ export function addEarth(globe, radius) {
       float glint = pow(max(0.,dot(n,normalize(sunward+v))), 70.) * (1.-terrain.g);
       vec3 cities = texture2D(night, geoUV).rgb * 1.95;
       vec3 color = mix(albedo*.065 + cities, lit + vec3(.47,.57,.68)*glint, day);
-      float rim = pow(1.-max(0.,dot(v,n)), 3.4);
+      float rim = pow(1.-clamp(dot(v,n),0.,1.), 3.4);
       color += vec3(.038,.19,.48)*rim*(.15+.85*day);
       gl_FragColor=vec4(color,1.);
     }`,
@@ -84,7 +84,7 @@ export function addEarth(globe, radius) {
     `
     void main() {
       vec3 n=normalize(radial), v=normalize(towardEye);
-      float rim=pow(1.-abs(dot(n,v)),9.);
+      float rim=pow(1.-min(abs(dot(n,v)),1.),9.);
       float light=smoothstep(-.42,.5,dot(n,sunward));
       gl_FragColor=vec4(mix(vec3(.22,.082,.055),vec3(.12,.45,1.),light),rim*(.15+.8*light));
     }`,
