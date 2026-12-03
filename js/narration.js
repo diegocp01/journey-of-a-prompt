@@ -1,8 +1,8 @@
 import { narrationLines } from "./narration-lines.mjs";
 
 const labels = {
-  en: { credit: "AI-narrated tour", start: "Press Start for the narrated tour", blocked: "Tap to hear the narration", error: "Narration couldn’t load. Tap to retry." },
-  es: { credit: "Guía con voz de IA", start: "Pulsa Empezar para oír la guía", blocked: "Toca para escuchar la guía", error: "No se pudo cargar la voz. Toca para reintentar." }
+  en: { blocked: "Tap to hear the narration", error: "Narration couldn’t load. Tap to retry." },
+  es: { blocked: "Toca para escuchar la guía", error: "No se pudo cargar la voz. Toca para reintentar." }
 };
 
 export function createNarration(status) {
@@ -16,8 +16,7 @@ export function createNarration(status) {
     const copy = labels[language];
     if (!copy) return;
     const message = phase === "error" ? copy.error
-      : phase === "blocked" ? (screen === 1 ? copy.start : copy.blocked)
-      : screen === 1 ? copy.credit : "";
+      : phase === "blocked" && screen !== 1 ? copy.blocked : "";
     if (status.textContent !== message) status.textContent = message;
   }
 

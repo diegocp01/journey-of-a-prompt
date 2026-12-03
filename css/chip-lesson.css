@@ -200,8 +200,6 @@
   .chip-lesson-open .caption { top: 37px; }
   .chip-lesson-open .caption h2 { font-size: 1.45rem; margin: 5px 0; }
   .chip-lesson-open .ln { font-size: 1rem; }
-  .chip-lesson-open .bottom { gap: 6px; padding-block: 6px calc(8px + env(safe-area-inset-bottom)); }
-  .chip-lesson-open .legend { padding-block: 7px 9px; gap: 5px; }
   .chip-flow { --chip-size: clamp(66px, 13vh, 90px); gap: 5px; }
   .chip-flow > .chip-arrow { height: 12px; }
   .chip-quote { margin-top: 2px; font-size: 21px; }
@@ -213,9 +211,4 @@
   .chip-lesson-open .caption { top: 9px; width: calc(100% - 190px); }
   .chip-lesson-open .caption h2 { font-size: clamp(20px, 3vw, 29px); margin: 4px 0; }
   .chip-lesson-open .ln { font-size: .96rem; }
-  .chip-lesson-open .bottom { flex-direction: row; align-items: end; gap: 10px; padding: 6px 12px; }
-  .chip-lesson-open .legend { gap: 5px; padding: 7px 10px 9px; }
-  .chip-lesson-open .dots { width: min(190px, 34vw); }
-  .chip-lesson-open .main-btn, .chip-lesson-open .back-btn { min-height: 42px; height: 42px; }
-  .chip-lesson-open .back-btn { width: 44px; }
 }

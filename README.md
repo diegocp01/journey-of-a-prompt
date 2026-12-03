@@ -51,8 +51,8 @@ An internet connection is needed: the 3D engine, textures and models are loaded 
 ## Controls
 
 - **Main button** (or Enter, Space, right arrow): next step. Nothing advances on its own.
-- **‹** (or left arrow): go back one step.
-- Progress bar, bottom left: jump to any stop.
+- **←** (or left arrow): go back one step.
+- Select the screen counter in the lower left to jump to any stop.
 - Spanish: add `?lang=es` to the address.
 - A recorded AI guide speaks as each screen opens. If the browser requires a gesture for sound, Start plays the introduction and then opens the phone. Auto-play lets the current recording finish before advancing.
 
