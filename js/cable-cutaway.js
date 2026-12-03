@@ -230,9 +230,9 @@ export function createCableCutaway(scene, glow) {
     }
   }
   /* laser flashes: short bright dashes racing along each thread */
-  const DASH = 6, dashes = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0036, 0.07, 3, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 3.1, 0.35), transparent: true, opacity: 0, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending, clippingPlanes: [clip] }), FIB * DASH);
+  const DASH = 6, dashes = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0036, 0.07, 3, 8), new THREE.MeshBasicMaterial({ color: 0x46ff83, transparent: true, opacity: 0, toneMapped: false, depthWrite: false, clippingPlanes: [clip] }), FIB * DASH);
   dashes.frustumCulled = false; fibreGroup.add(dashes);
-  const glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xd8ff6a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0x36ff74, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   glowS.scale.set(0.11, 0.11, 1); fibreGroup.add(glowS);
 
   /* ---------- floating specks (marine snow) and soft rays of light from above ---------- */
