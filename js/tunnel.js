@@ -22,7 +22,7 @@ export function createTunnel(scene, glow) {
   root.add(spin);
 
   /* streaks of light that run along the glass: tall thin strokes on a see-through picture, wrapped round a tube */
-  const streakTex = (count, colours, seed) => {
+  const streakTex = (count, colours, tip, seed) => {
     const rr = rng(seed), c = document.createElement('canvas');
     c.width = 512; c.height = 1024;
     const g = c.getContext('2d');
@@ -31,7 +31,7 @@ export function createTunnel(scene, glow) {
       /* drawn twice, one picture-height apart, so the pattern repeats without a seam */
       [0, -1024].forEach(dy => {
         const gr = g.createLinearGradient(0, y + dy, 0, y + dy + len);
-        gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.75, col); gr.addColorStop(1, 'rgba(255,255,255,.95)');
+        gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.75, col); gr.addColorStop(1, tip);
         g.fillStyle = gr; g.fillRect(x, y + dy, w, len);
       });
     }
@@ -47,8 +47,8 @@ export function createTunnel(scene, glow) {
     m.frustumCulled = false; spin.add(m);
     return m;
   };
-  const inner = tube(1.05, streakTex(29, ['rgba(120,220,255,.75)', 'rgba(255,214,120,.8)', 'rgba(255,255,255,.7)'], 11), [2, 5], .68);
-  const mid = tube(1.7, streakTex(24, ['rgba(70,150,255,.6)', 'rgba(120,220,255,.5)'], 23), [2, 4], .42);
+  const inner = tube(1.05, streakTex(29, ['rgba(42,238,103,.75)', 'rgba(66,255,130,.8)', 'rgba(30,203,92,.7)'], 'rgba(83,255,143,.95)', 11), [2, 5], .68);
+  const mid = tube(1.7, streakTex(24, ['rgba(70,150,255,.6)', 'rgba(120,220,255,.5)'], 'rgba(105,200,248,.78)', 23), [2, 4], .42);
 
   /* Deep blue light scattered behind the cladding, with soft colour variation along the strand. */
   const sea = document.createElement('canvas'); sea.width = 256; sea.height = 512;
@@ -134,16 +134,15 @@ export function createTunnel(scene, glow) {
     const path=new THREE.CurvePath();
     for(let i=1;i<p.length;i++)path.add(new THREE.LineCurve3(p[i-1],p[i]));
     const glowMat=new THREE.ShaderMaterial({
-      uniforms:{advance,offset:{value:k*7.},gold:{value:k===0?1:0}},
+      uniforms:{advance,offset:{value:k*7.},signalColor:{value:new THREE.Color(0x46ff83)}},
       transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
       vertexShader:`varying float along;
         void main(){along=position.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader:`uniform float advance; uniform float offset;uniform float gold;varying float along;
+      fragmentShader:`uniform float advance; uniform float offset;uniform vec3 signalColor;varying float along;
         void main(){
           float phase=mod(advance*.8-along+offset,17.);
           float pulse=exp(-phase*.87);
-          vec3 hue=mix(vec3(.25,.79,1.),vec3(1.,.67,.21),gold);
-          gl_FragColor=vec4(hue*(1.+2.7*pulse),(.20+.8*pulse)*(1.-smoothstep(16.,70.,along)));
+          gl_FragColor=vec4(signalColor*(.55+.70*pulse),(.20+.8*pulse)*(1.-smoothstep(16.,70.,along)));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -169,13 +168,12 @@ export function createTunnel(scene, glow) {
       uniforms:glowMat.uniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
       vertexShader:`varying vec2 footprint;varying float along;
         void main(){footprint=uv;along=position.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader:`uniform float advance;uniform float offset;uniform float gold;varying vec2 footprint;varying float along;
+      fragmentShader:`uniform float advance;uniform float offset;uniform vec3 signalColor;varying vec2 footprint;varying float along;
         void main(){
           float r=dot(footprint,footprint);
           float falloff=exp(-4.*r)*(1.-smoothstep(.72,1.,r));
           float pulse=exp(-mod(advance*.8-along+offset,17.)*.87);
-          vec3 tint=mix(vec3(.15,.62,1.),vec3(1.,.58,.16),gold);
-          gl_FragColor=vec4(tint*(1.+2.1*pulse),falloff*(.55+.45*pulse)*(1.-smoothstep(18.,65.,along)));
+          gl_FragColor=vec4(signalColor*(.45+.65*pulse),falloff*(.55+.45*pulse)*(1.-smoothstep(18.,65.,along)));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -220,9 +218,9 @@ export function createTunnel(scene, glow) {
   const d = new THREE.Object3D();
 
   /* the far end of the thread: a bright point the message is racing toward */
-  const far = new THREE.Sprite(new THREE.SpriteMaterial({map: glow, color: 0xcfeaff, transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
+  const far = new THREE.Sprite(new THREE.SpriteMaterial({map: glow, color: 0x40e982, transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
   far.position.set(150, 1.2, -9); far.scale.set(26, 26, 1); root.add(far);
-  const core = new THREE.Sprite(new THREE.SpriteMaterial({map: glow, color: 0xffffff, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({map: glow, color: 0x62ff9a, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
   core.position.copy(far.position); core.scale.set(7, 7, 1); root.add(core);
 
   let travelled = 0;
