@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createOceanFish } from './ocean-fish.js';
 import { createBenthicSkates } from './benthic-skate.js';
+import { addCaustics } from './caustics.js';
 
 const TAU = Math.PI * 2;
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -80,6 +81,8 @@ function sediment(scene) {
       diffuseColor.rgb*=1.+(.025+.16*drift)*ripple*(1.-smoothstep(.8,2.6,fwidth(flow)));`,
     );
   };
+  /* sunlight through the waves draws a moving net of light on the sand */
+  addCaustics(material, { scale: 0.42, strength: 1.1, color: 0xa8dcff });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   mesh.name = 'Sediment and cable beds';
@@ -489,6 +492,7 @@ export function createOceanHabitat(scene, random, instances, glow) {
     diffuseColor.rgb=mix(vec3(mineral*.68,mineral*.83,mineral*.83),diffuseColor.rgb,.20);`,
     );
   };
+  addCaustics(rockMat, { scale: 0.42, strength: 0.6 });
   const rocks = [[], [], []],
     cups = [],
     pens = [],
