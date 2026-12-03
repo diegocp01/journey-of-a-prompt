@@ -22,13 +22,13 @@ export const narrationLines = [
   },
   {
     "id": "wireless",
-    "en": "There’s no cable plugged into your phone. So how does your question make its very first hop?",
-    "es": "Tu teléfono no tiene ningún cable conectado. Entonces, ¿cómo da tu pregunta ese primer salto?"
+    "en": "See the Wi-Fi icon? This phone sends your question to the router on the desk. If you turn Wi-Fi off and use mobile data, your phone talks to a cell tower instead.",
+    "es": "¿Ves el símbolo de wifi? Este teléfono envía tu pregunta al router del escritorio. Si apagas el wifi y usas datos móviles, el teléfono se comunica con una antena de telefonía móvil."
   },
   {
     "id": "radio",
-    "en": "The tower catches a radio signal from your phone. At home, your Wi-Fi router can catch it instead.",
-    "es": "La antena recibe una señal de radio de tu teléfono. En casa, tu mensaje puede dar ese salto por wifi."
+    "en": "Watch the question hop to the router by radio. From there, it travels through this home’s fiber line to your internet provider. The provider sends it on toward the AI.",
+    "es": "Mira cómo la pregunta llega al router por ondas de radio. De ahí viaja por la fibra óptica de esta casa hasta tu proveedor de internet. El proveedor la encamina hacia la inteligencia artificial."
   },
   {
     "id": "route",

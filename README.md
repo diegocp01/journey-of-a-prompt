@@ -5,7 +5,7 @@ An interactive 3D simulation of what happens between hitting **Send** in an AI c
 It opens on a title screen with a small 3D model of the whole trip, then you follow one message, shown as a glowing envelope, through six stops. A clock in the corner shows the seconds so far out of 20, the total from Send to answer in this example.
 
 1. **Your phone**: the words become 1s and 0s, then get locked.
-2. **Through the air**: radio waves to the cell tower, which turns them into light.
+2. **Through the air**: Wi-Fi carries the prompt to the desk router. The home’s fiber connection carries it to the internet provider.
 3. **The internet**: ride inside a glass thread as the message itself, see the cable cut open to show its layers and laser light, then cross the ocean floor.
 4. **Data center**: the front door, then the GPU chips where the AI lives.
 5. **Inside the AI**: split the words, give them meaning, link them, score the next word, repeat.
@@ -67,7 +67,7 @@ To replace a recording, edit its script and remove that clip’s MP3. Run `node 
 This is a teaching model, not a network diagram. A few things are simplified on purpose:
 
 - Finding the AI's address and the hops from machine to machine are left out, to keep the trip short.
-- At home the first hop is usually Wi-Fi rather than a cell tower.
+- This example home has fiber internet. On mobile data, the phone communicates with a cell site that connects to the carrier’s network. [Home fiber connection](https://www.att.com/blog/what-is-fiber-internet-answers-to-common-questions/) · [Cellular radio link](https://wireless.fcc.gov/fact1.pdf).
 - The route drawn on the planet (Florida to a data center in Northern Virginia) is an example. A trip like that stays on land; the sea-floor ride is there to show how the internet reaches other continents.
 - The web of cables on the planet is a sketch, not the real cable map.
 - The numbers, addresses and word scores on screen are illustrative.

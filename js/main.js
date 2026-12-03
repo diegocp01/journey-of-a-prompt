@@ -46,6 +46,7 @@ const DNS_ROWS=[["maps.example","203.0.113.20"],["mail.example","198.51.100.7"],
    STATE + SMALL HELPERS
    ===================================================================== */
 let lang=new URLSearchParams(location.search).get("lang")==="es"?"es":"en",ui=appCopy[lang];
+let cellularView=false;
 let current=0,sub=0,done=false,busy=false,replayed=false,subNote="",beat=-1,item=0,fin=0;
 const MODEL=4,HOME=5;
 const BEATS=[[0,6.2],[0],[0,6.2],[0,5],null,[0]];
@@ -75,7 +76,7 @@ function gate(delay,fn,label){gates.push({t:clock+delay-.001,fn,label});gates.so
 function release(){if(!waiting) return;waiting=false;const g=gates.shift();if(g.fn) g.fn();renderHUD();}
 function at(delay,fn){tasks.push({start:clock+delay,dur:0,fn});}
 function tween(delay,dur,fn,easing){tasks.push({start:clock+delay,dur,fn,easing});}
-function clearTasks(){hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];liveTimer=null;gates=[];waiting=false;stepping=false;realSpeed=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;softs=[];readUntil=0;openAt=Infinity;setLegend(false);}
+function clearTasks(){cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];liveTimer=null;gates=[];waiting=false;stepping=false;realSpeed=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;softs=[];readUntil=0;openAt=Infinity;setLegend(false);}
 /* the small "hair next to a glass thread" panel above the bottom bar */
 function setLegend(on){$("sizeLegend").classList.toggle("on",on);}
 function runTasks(){
@@ -423,7 +424,8 @@ function setThumb(p){
   const key=new THREE.SpotLight(0xffd9b0,1.7,6,.82,.94,2);key.position.set(1.45,1.57,-.94);key.target.position.set(1.84,.84,.015);
   key.castShadow=true;key.shadow.intensity=.38;key.shadow.mapSize.set(2048,2048);key.shadow.camera.near=.4;key.shadow.camera.far=4.5;key.shadow.bias=-.0002;key.shadow.normalBias=.0012;
   world.add(key,key.target);deskLight=key;
-  wifiLabel=label("wifi",1.87,.95,.27,.034);
+  wifiLabel=label("wifi",0,.193,0,.031);
+  writingDesk.router.add(wifiLabel);
   /* phone */
   const outer=new THREE.Group();outer.position.set(1.5,.88,0);outer.rotation.y=-Math.PI/2;world.add(outer);
   const inner=new THREE.Group();inner.position.y=.08;inner.rotation.x=-.2;outer.add(inner);
@@ -465,7 +467,7 @@ function setThumb(p){
 /* =====================================================================
    WORLD: tower, cables, DNS, routers
    ===================================================================== */
-let beacon,towerCab;
+let beacon,towerLabel;
 {
   const steel=M(0x8b929c,{m:.7,r:.5,env:.7}),tw=new THREE.Group();tw.position.set(42,0,-8);world.add(tw);
   const hw=h=>2.2-1.7*h/28,corner=(h,i)=>V([1,1,-1,-1][i]*hw(h),h,[1,-1,-1,1][i]*hw(h));
@@ -476,10 +478,10 @@ let beacon,towerCab;
   cyl(.09,.09,5.4,steel,0,28.6,0,16,tw);
   buildTowerHardware(tw);
   beacon=new THREE.Mesh(new THREE.SphereGeometry(.2,12,12),E(0xff3b3b,4));beacon.position.set(0,31.5,0);tw.add(beacon);
-  const vent=E(0xffb84a,.1),cl=new THREE.PointLight(0xffb84a,0,9,2);cl.position.set(44.9,1.3,-4.2);world.add(cl);
+  const vent=E(0xffb84a,.1);
   bx(44.3,45.5,0,1.8,-5.9,-5,M(0x7c848e,{r:.7,m:.25,env:.3}));bx(45.7,46.5,0,1.3,-5.8,-5.1,M(0x727a85,{r:.7,m:.25,env:.3}));
   [.45,.7,.95,1.2,1.45].forEach(y=>bx(44.42,45.38,y,y+.11,-5.0,-4.985,vent,{cast:false}));
-  towerCab={m:vent,l:cl};
+
   /* ---- the tower's working parts: footings, antennas, dishes, ladder, cables, railing ---- */
   {
     const grey=M(0x6f7780,{m:.6,r:.5,env:.6}),blk=M(0x15171b,{r:.7,env:.2}),conc=M(0x9b9a95,{r:.96,env:.05});
@@ -528,7 +530,7 @@ let beacon,towerCab;
     };
     run(35,-16,49,-16);run(35,-16,35,-3.6);run(49,-16,49,-3.6);
   }
-  label("tower",42,33.4,-8,1.5);
+  towerLabel=label("tower",42,33.4,-8,1.5);
   tap(tw,...stopTap(1));
 }
 /* a real cable with light inside: it has a body that takes the daylight, and only glows strongly in the dark */
@@ -542,6 +544,12 @@ function cable(points,r=.07,mat=cableMat,rad=6){
   const m=new THREE.Mesh(geometry,mat);world.add(m);curves.push(c);return c;
 }
 cableCorridor(world,cable(inlandFiberPoints));
+// This house has wired fiber service. Its line joins the provider at the
+// roadside cabinet. The cell tower has its own connection to that network.
+const homeDropPoints=[[2.16,.07,.35],[5,.07,1.6],[15,.07,2.9],[36,.07,3.1],[52,.07,1.2],[62,.07,-3.4]];
+const homeDrop=cable(homeDropPoints,.045);
+cable([[62,.07,-3.4],[64,.08,-2.8],[70,.1,-1.6]],.045);
+
 const seaCableRadius=.15, seaRepeaterStops=[.3,.5,.7];
 const seaCurves=[-7,0,7].map(zk=>{
   const pts=[[120,.12,0],[126,.12,zk*.08]];
@@ -559,7 +567,8 @@ let seaLabel,speedLabel;
   [[62,-3.4],[104,1.6],[278,1.8]].forEach(([x,z],i)=>{
     const g=new THREE.Group();g.position.set(x,0,z);world.add(g);
     bx(-.5,.5,0,1.4,-.32,.32,cab,{parent:g});bx(-.56,.56,1.4,1.46,-.38,.38,cab,{parent:g});
-    const sp=textSprite(ui.labels.router,.6,{plain:true});sp.position.set(x,2.2,z);world.add(sp);labels.push({sp,key:"router"});
+    const key=i===0?"provider":"router";
+    const sp=textSprite(ui.labels[key],.6,{plain:true});sp.position.set(x,2.2,z);world.add(sp);labels.push({sp,key});
     if(i===1) tap(g,...stopTap(2));
     dressRoadsideNode(world,x,z);
     routerGroups.push(g);
@@ -1164,11 +1173,17 @@ const POSE=[
   {hero:[1.475,1.035,-.07],cam:[1.2,1.035,.05],look:[1.5,.975,-.012]}
 ];
 const TRAVEL=[null,null,
-  {env:[[55,.9,-3],[70,1,-1.5],[85,1,-3.4],[100,1.1,0]],cam:[[52,3,3],[66,3,2.4],[80,3.4,2.4],[96,4.2,3.2]],dur:1.25},
+  {env:[[65,.35,-2.8],[70,.35,-1.6],[85,1,-3.4],[100,1.1,0]],cam:[[63,3,2],[66,3,2.4],[80,3.4,2.4],[96,4.2,3.2]],dur:1.25},
   {env:[[285,3,0],[298,2,0]],cam:[[274,4.6,3],[292,3,1.6]],dur:1.65}
 ];
-const homePath=new THREE.CatmullRomCurve3([[1.5,1.03,-.13],[1.9,1.5,0],[2.7,1.7,0],[8,3.6,0],[40,14,-2],[80,7,0],[118,3.5,0],[130,.8,0],[150,-8,0],[190,-12.3,0],[230,-8,0],[250,.8,0],[263,3,0],[285,3,0],[298,2,0],[306,1.8,0],[313.5,1.6,0],[316,1.6,2.6],[319,1.6,2.6],[339.74,1.52,3.32]].map(v3),false,"catmullrom",.35);
-const HOME_LEN=homePath.getLength();
+function homeRoute(){
+  const router=writingDesk.router.localToWorld(V(0,.05,0));
+  const points=[[1.47,.99,0],router.toArray(),[2.08,.77,router.z],
+    ...homeDropPoints.map(([x,y,z])=>[x,y+.24,z]),[70,.35,-1.6],[100,.35,0],[118,.6,0],
+    [130,.8,0],[150,-8,0],[190,-12.3,0],[230,-8,0],[250,.8,0],[263,3,0],[285,3,0],
+    [298,2,0],[306,1.8,0],[313.5,1.6,0],[316,1.6,2.6],[319,1.6,2.6],[339.74,1.52,3.32]];
+  return new THREE.CatmullRomCurve3(points.map(v3),false,"centripetal");
+}
 const messageCable=seaCurves[1], messageCableLength=messageCable.getLength();
 const cableTangent=V(0,0,0), cablePoint=V(0,0,0);
 const onSeabed=x=>smooth(130,138,x)*(1-smooth(242,250,x));
@@ -1216,13 +1231,13 @@ function travel(o){
 }
 /* chase camera along the long route (trip home + real-speed replay) */
 function ride(u0,u1,dur,easing,delay=0){
-  const dir=Math.sign(u1-u0);
+  const dir=Math.sign(u1-u0),homePath=homeRoute(),length=homePath.getLength();
   tween(delay,dur,p=>{
     const u=u0+(u1-u0)*p;
     homePath.getPointAt(u,hero.position);
     followCableHome(hero.position);
     const s=heroScaleAt(hero.position);
-    homePath.getPointAt(clamp01(u-dir*(2.6*s+.5)/HOME_LEN),camBase);
+    homePath.getPointAt(clamp01(u-dir*(2.6*s+.5)/length),camBase);
     camBase.y+=.3*s;
     lookGoal.copy(hero.position);
     // On the 0.4-second return, an eased target lags behind the camera and points away from home.
@@ -1252,7 +1267,7 @@ function flash(cb){
 function resetStop(i){
   if(i===0||i===HOME) thumbPress=tapFx=0;
   if(i===0){phoneState={mode:"draft",bits:null,cipher:null,words:[]};redrawPhone();}
-  if(i===1){towerCab.m.emissiveIntensity=.1;towerCab.l.intensity=0;}
+
   if(i===2) packets.forEach(p=>{p.visible=false;p.scale.setScalar(1);});
   if(i===3){
     secState="idle";secTex.redraw();laser.visible=false;greenMats.forEach(m=>m.emissiveIntensity=.4);archStrips.emissive.set(0x35d6ff);
@@ -1277,17 +1292,28 @@ const actions=[
     travel({delay:9.4,env:[[1.42,1.03,0]],cam:[[1.1,1.06,.03]],look:[1.42,1.03,0],dur:1.4});
     return 10.95;
   },
-  ()=>{ /* the envelope turns into waves, the tower catches them and turns them into light in the cable */
+  ()=>{ /* The home route: phone to Wi-Fi router, then fiber to the provider. */
+    cellularView=false;frameHomeWifi();
+    const start=hero.position.clone(),router=writingDesk.router.localToWorld(V(0,.052,0));
+    const view=camBase.clone(),aim=lookGoal.clone(),closeup=router.clone().add(V(-.32,.15,.08));
+    const wire=writingDesk.router.localToWorld(V(-.03,.022,-.09));
     heroVis=0;
-    tween(0,.4,p=>{waveOn=p;});
-    for(let n=0;n<12;n++) at(.1+n*.28,()=>emitWave(hero.position,1.5,1.5));
-    /* one steady shot: the camera flies right behind the waves, on the same line toward the tower,
-       so they stay in the middle of the picture with the tower ahead (it used to swing off to one side) */
-    travel({env:[[20,14,-3],[38,26,-7],[40.5,27.6,-6.5]],cam:[[14.4,11.3,-.9],[32.4,23.3,-4.9],[36.2,29,-3.2]],look:[44,26.5,-8],dur:3.4});
-    at(3.4,()=>{showHero(1,.7);tween(0,.5,p=>{waveOn=1-p;});[0,.4].forEach(d=>at(d,()=>emitWave(hero.position,2.2,1)));});
-    travel({delay:5.8,env:[[42.6,14,-7.4],[44.3,1.7,-4.3]],cam:[[40,16,-2],[40.6,3.6,-.4]],look:[45.4,1,-5.4],dur:1.5});
-    tween(7.4,.9,p=>{const e=Math.sin(Math.PI*Math.min(1,p*1.15));towerCab.m.emissiveIntensity=.1+1.1*e+.25*p;towerCab.l.intensity=5*e;});
-    travel({delay:7.7,env:[[44.8,.9,-5.5],[47.8,.5,-5.45]],dur:.9,follow:false});
+    tween(0,.24,p=>{waveOn=p;});
+    for(let n=0;n<7;n++) at(n*.25,()=>emitWave(hero.position,.047,.53));
+    tween(0,2.0,p=>{
+      hero.position.lerpVectors(start,router,p);
+      camBase.lerpVectors(view,closeup,p);lookGoal.lerpVectors(aim,router,p);
+    },ease);
+    tween(2,.35,p=>{waveOn=1-p;});
+    at(2.1,()=>{showHero(1,.25);});
+    tween(2.45,.85,p=>hero.position.lerpVectors(router,wire,p),ease);
+    // Cut outside the wall and follow the same service line along the street.
+    const track=p=>{
+      homeDrop.getPointAt(.08+.92*p,hero.position);hero.position.y+=.24;
+      camBase.copy(hero.position).add(V(-4.8,3.4,5.6));lookGoal.copy(hero.position);
+    };
+    at(3.5,()=>flash(()=>{track(0);lookCur.copy(lookGoal);}));
+    tween(3.5,3.7,track,ease);
     return 9;
   },
   ()=>{ /* Ride the glass, reveal the cable layers, then follow the envelope along the sea floor. */
@@ -1371,10 +1397,13 @@ const actions=[
   }
 ];
 
+function frameHomeWifi(){
+  placeAt(0);
+  camBase.x-=.09;lookGoal.z+=.06;lookCur.copy(lookGoal);
+}
 function departPhone(){
-  // Give “no cable plugged into your phone” a shot of the actual handset.
-  // The viewer sends the radio signal from here on the next tap.
-  placeAt(0);busy=false;renderHUD();
+  frameHomeWifi();
+  busy=false;renderHUD();
 }
 function go(i,cut){
   if(i<0||i>HOME) return;
@@ -1503,7 +1532,8 @@ function showProgress(screen){
 function renderHUD(){
   $("caption").classList.toggle("intro",introOn);
   document.body.classList.toggle("desk-view",!introOn&&(current===0||current===HOME)&&beat<0);
-  wifiLabel.visible=!introOn&&(current===1||(current===0&&beat>=0));
+  wifiLabel.visible=!introOn&&current===1&&beat<0&&!cellularView;
+  towerLabel.visible=!cellularView;
   if(introOn){
     const html=`<h2>${ui.introTitle}</h2>${itemHTML(ui.introSay)}`;
     if(html!==capKey){capKey=html;capTitle=ui.introTitle;$("caption").innerHTML=html;}
@@ -1534,6 +1564,7 @@ function renderHUD(){
     body=done&&stop.after?itemHTML(stop.after,"note"):itemHTML(b[1][Math.min(item,b[1].length-1)]);
     if(stop.beats.length>1) ticks=stop.beats.map((x,i)=>`<i class="${i<=beat?"on":""}"></i>`).join("");
   }
+  else if(current===1&&cellularView){title=ui.cellularTitle;body=itemHTML(ui.cellularSay);}
   else{title=stop.title;body=itemHTML(stop.say);}
   const html=`${ticks?`<div class="beats">${ticks}</div>`:""}<h2 id="lessonHeading">${title}</h2>${body}`;
   if(html!==capKey){
@@ -1641,7 +1672,7 @@ function showsNarratedSubject(cue,zone){
     case "binary": return stagePlane.visible && stageOn>.7 && stage.n>=3;
     case "lock": return (stagePlane.visible && stage.lock>=.5) || (heroVis>.7 && lockOn>.9 && stageOn<.1);
     case "wireless": return zone==="room" && stageOn<.15;
-    case "radio": return (waveCore.visible && camBase.x>=15) || towerCab.l.intensity>0;
+    case "radio": return (zone==="room" && waveCore.visible) || (zone==="out" && heroVis>.5);
     case "route": return globe.visible && !webOn && globeLabels.every(label=>label.visible);
     case "fiber": return tunnelFx.root.visible || cutFx.root.visible;
     case "seafloor": return zone==="sea" && heroVis>.5;
@@ -1683,6 +1714,16 @@ function step(dt,draw){
     clock=nc;
   }
   runTasks();
+  if(current===1 && beat<0){
+    // Cut to the tower for the conditional sentence in each saved recording.
+    const cellular=narration.playbackTime >= (lang==="es"?6.85:5.17);
+    if(cellular!==cellularView){
+      cellularView=cellular;
+      if(cellular){camBase.set(33.2,26.7,-2.3);lookGoal.set(42,28.4,-8);lookCur.copy(lookGoal);}
+      else frameHomeWifi();
+      renderHUD();
+    }
+  }
   {
     const mb=$("mainBtn");let pr=0;
     if(auto&&!mb.disabled){
@@ -1756,7 +1797,7 @@ function step(dt,draw){
     if(!r.m.visible) return;
     r.life+=dt/r.dur;
     if(r.life>=1){r.m.visible=false;return;}
-    r.m.position.copy(hero.position);r.m.quaternion.copy(camera.quaternion);r.m.scale.setScalar(.2+(r.max-.2)*r.life);r.m.material.opacity=(1-r.life)*.9;
+    r.m.position.copy(hero.position);r.m.quaternion.copy(camera.quaternion);r.m.scale.setScalar(r.max*(.12+.88*r.life));r.m.material.opacity=(1-r.life)*.9;
   });
   waveCore.visible=waveOn>.01;waveCore.position.copy(hero.position);waveCore.material.opacity=waveOn*.75;waveCore.scale.setScalar(heroS*.3);
 
@@ -1846,7 +1887,7 @@ frame();
   const VIEWS=[
     [CUT_AT.clone().add(CUT_SHOTS.face[0]).toArray(),CUT_AT.clone().add(CUT_SHOTS.face[1]).toArray()], /* the cut cable */
     P(POSE[0]),P(POSE[HOME]),[[1.3,1.5,.1],[2.7,1.7,0]],                    /* the phone, the room */
-    P(POSE[1]),[[32.4,23.3,-4.9],[44,26.5,-8]],[[40.6,3.6,-.4],[45.4,1,-5.4]], /* the air, the tower, its cabinet */
+    [[1.54,.95,.36],[1.87,.8,.34]],[[33.2,26.7,-2.3],[42,28.4,-8]],[[57.2,3.7,2.2],[62,.31,-3.4]], /* desk router, cellular alternative, provider */
     P(POSE[2]),[[140,-3.4,2.6],[160,-10.7,0]],[[190,-11.6,3.4],[193,-13.4,0]],[[252,2.6,3],[262,1,0]], /* the shore, the sea floor */
     [[TUNNEL_AT.x,0,0],[TUNNEL_AT.x+6,0,0]],                                 /* inside the cable */
     [[280,12,18],[306,2,0]],P(POSE[3]),[[303.4,2.6,1.8],[312,2.5,0]],P(GPU_POSE), /* the data center, outside and in */

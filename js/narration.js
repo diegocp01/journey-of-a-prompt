@@ -50,6 +50,7 @@ export function createNarration(status) {
 
   return {
     total: narrationLines.length,
+    get playbackTime() { return phase === "playing" ? audio.currentTime : 0; },
     get waitingForEnd() { return phase !== "ended" && phase !== "error"; },
     get pendingCue() { return phase === "awaiting-picture" ? narrationLines[screen - 1].id : null; },
     setScreen(nextLanguage, nextScreen) {

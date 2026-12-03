@@ -578,6 +578,7 @@ export function createWritingDesk(scene, pmrem) {
   }
   return {
     woodMap,
+    router: wifi,
     updateView(camera, inRoom) {
       desk.visible = camera.position.distanceToSquared(desk.position) < 36 * 36;
       lampLight.visible = windowFill.visible = inRoom;
