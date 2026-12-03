@@ -16,7 +16,7 @@
 
 <div class="top">
   <span id="voiceStatus" role="status"></span>
-  <div class="timer"><span id="timerValue">0.00</span><i>/ 20 s</i><small id="timerLabel"></small></div>
+  <div class="timer"><span id="timerValue">0.00</span><i>/ 20 s</i></div>
 </div>
 
 <section id="chipLesson" aria-labelledby="lessonHeading" hidden></section>
@@ -30,13 +30,12 @@
 </div>
 
 <div class="bottom">
-  <div class="legend">
-    <div class="brand" id="brand"></div>
-    <div class="chapter" id="chapter"></div>
-    <nav class="dots" id="dots"></nav>
+  <div class="progress">
+    <span class="scr" id="chapter" aria-hidden="true"></span>
+    <select id="stops"></select>
   </div>
   <div class="actions">
-    <button class="back-btn" id="backBtn" type="button">‹</button>
+    <button class="back-btn" id="backBtn" type="button" hidden>←</button>
     <button class="main-btn" id="mainBtn" type="button"></button>
   </div>
 </div>

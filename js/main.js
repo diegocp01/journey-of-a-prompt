@@ -1495,6 +1495,11 @@ function setTimer(target){const from=timerShown;tween(0,.6,p=>showTimer(from+(ta
 let auto=false,capKey="",capTitle="",capT0=0,capDur=4,enT0=0,wasEn=false,lastP=-1;
 const itemHTML=(it,cls="")=>Array.isArray(it)?`<div class="stat"><b>${it[0]}</b><span>${it[1]}</span></div>`:`<p class="ln ${cls}">${it}</p>`;
 /* the caption is a title plus ONE short line (or one big number) at a time */
+function showProgress(screen){
+  const count=screen+"/"+narration.total;
+  $("chapter").textContent=count;
+  $("stops").setAttribute("aria-label",count+" · "+ui.jump);
+}
 function renderHUD(){
   $("caption").classList.toggle("intro",introOn);
   document.body.classList.toggle("desk-view",!introOn&&(current===0||current===HOME)&&beat<0);
@@ -1503,22 +1508,21 @@ function renderHUD(){
     const html=`<h2>${ui.introTitle}</h2>${itemHTML(ui.introSay)}`;
     if(html!==capKey){capKey=html;capTitle=ui.introTitle;$("caption").innerHTML=html;}
     narration.setScreen(lang,1);
-    $("chapter").innerHTML=`<b class="scr">1 / ${narration.total}</b><span>${ui.introName}</span>`;
-    const mb=$("mainBtn");mb.textContent=ui.start;mb.disabled=busy;mb.classList.toggle("act",!busy);
-    $("backBtn").disabled=true;
-    document.querySelectorAll(".dot").forEach(d=>{d.classList.remove("active","visited");});
+    showProgress(1);
+    const mb=$("mainBtn");mb.textContent=ui.start;mb.disabled=busy;mb.removeAttribute("aria-label");mb.removeAttribute("title");
+    $("backBtn").hidden=true;
     stageFit();return;
   }
-  const n=ui.stops.length,stop=ui.stops[current],isModel=current===MODEL;
+  const stop=ui.stops[current],isModel=current===MODEL;
   const b=!isModel&&beat>=0?stop.beats[beat]:null;
   const nextName=i=>`${ui.nextStep}: ${ui.stops[i].name} →`;
-  let title,body,ticks="",labelTxt,act=false;
+  let title,body,ticks="",labelTxt,shortLabel;
   const g=stepping&&gates[0],open=busy&&!waiting&&clock>=openAt,more=open&&pendingLine();
-  if(g){labelTxt=(g.label||ui.cont)+" ▸";act=waiting||open;}
-  else if(more&&current===HOME&&replayed){labelTxt=ui.cont+" ▸";act=true;}
+  if(g) labelTxt=g.label||ui.cont;
+  else if(more&&current===HOME&&replayed) labelTxt=ui.cont;
   else if(isModel) labelTxt=sub<4?`${ui.nextStep}: ${ui.subs[sub+1].name} →`:nextName(HOME);
-  else if(!done&&!stepping){labelTxt=stop.action;act=true;}
-  else if(current===HOME) labelTxt=replayed?ui.restart:ui.replay;
+  else if(!done&&!stepping){labelTxt=stop.action;shortLabel=labelTxt;}
+  else if(current===HOME){labelTxt=replayed?ui.restart:ui.replay;shortLabel="↻";}
   else labelTxt=nextName(current+1);
   if(isModel){
     title=ui.subs[sub].title;body=itemHTML(subNote||ui.subs[sub].say,subNote?"note":"");
@@ -1543,20 +1547,22 @@ function renderHUD(){
   /* screen number: 1 is the opening screen, 2 the phone, and every tap of the main button adds one */
   const SCR0=[0,3,5,8,11,17],scr=SCR0[current]+2+(isModel?sub+(sub===4&&!(stepping&&gates.length)?1:0):beat+1+(current===HOME&&(replayed||realSpeed)?1:0));
   narration.setScreen(lang,scr);
-  $("chapter").innerHTML=`<b class="scr">${scr} / ${narration.total}</b><span>${ui.kicker(current+1,n,stop.name)}</span>`;
-  const mb=$("mainBtn");mb.textContent=labelTxt;mb.disabled=busy&&!waiting&&!open;mb.classList.toggle("act",act&&!mb.disabled);
+  showProgress(scr);
+  const mb=$("mainBtn");mb.textContent=shortLabel||"→";mb.title=labelTxt;mb.setAttribute("aria-label",labelTxt);mb.disabled=busy&&!waiting&&!open;
   if(!mb.disabled&&!wasEn) enT0=amb;
   wasEn=!mb.disabled;
-  $("backBtn").disabled=false;$("backBtn").setAttribute("aria-label",ui.back);
-  document.querySelectorAll(".dot").forEach((d,k)=>{d.classList.toggle("active",k===current);d.classList.toggle("visited",k<current);});
+  $("backBtn").hidden=false;$("backBtn").title=ui.back;$("backBtn").setAttribute("aria-label",ui.back);
   stageFit();
 }
 function applyLanguage(){
   ui=appCopy[lang];
   document.documentElement.lang=ui.htmlLang;document.title=ui.documentTitle;
-  $("brand").textContent=ui.brand;$("timerLabel").textContent=ui.timerLabel;
+  document.querySelector(".timer").title=ui.timerLabel;
   document.querySelectorAll("[data-lang]").forEach(b=>b.classList.toggle("active",b.dataset.lang===lang));
-  $("dots").innerHTML=ui.stops.map((s,i)=>`<button class="dot" type="button" data-stop="${i}" title="${i+1}. ${s.name}" aria-label="${ui.kicker(i+1,ui.stops.length,s.name)}"></button>`).join("");
+  const stops=$("stops"), prompt=new Option(ui.jump,"",true,true);
+  prompt.disabled=true;
+  stops.replaceChildren(prompt,...ui.stops.map((stop,i)=>new Option(stop.name,i)));
+  stops.title=ui.jump;
   paintSpeed();
   $("lgHair").textContent=ui.labels.hair;$("lgGlass").textContent=ui.labels.glass;
   labels.forEach(l=>l.sp.userData.set(ui.labels[l.key]));
@@ -1568,7 +1574,11 @@ $("backBtn").addEventListener("click",back);
 const speedBtns=[...document.querySelectorAll("[data-speed]")];
 const paintSpeed=()=>speedBtns.forEach(b=>{b.classList.toggle("active",+b.dataset.speed===rate);const l=+b.dataset.speed<1?ui.slow:ui.fast;b.title=l;b.setAttribute("aria-label",l);});
 speedBtns.forEach(b=>b.addEventListener("click",()=>{rate=+b.dataset.speed;paintSpeed();}));
-$("dots").addEventListener("click",e=>{const b=e.target.closest("[data-stop]");if(b) go(+b.dataset.stop,true);});
+$("stops").addEventListener("change",e=>{
+  const menu=e.currentTarget;
+  go(Number(menu.value),true);
+  menu.selectedIndex=0;
+});
 $("caption").addEventListener("click",e=>{const b=e.target.closest("[data-sub]");if(b&&current===MODEL) setSub(+b.dataset.sub);});
 document.querySelectorAll("[data-lang]").forEach(b=>b.addEventListener("click",()=>{
   if(b.dataset.lang===lang) return;
@@ -1576,7 +1586,7 @@ document.querySelectorAll("[data-lang]").forEach(b=>b.addEventListener("click",(
   if(current===MODEL) setSub(sub); else go(current,true);
 }));
 document.addEventListener("keydown",e=>{
-  if(e.target.closest&&e.target.closest("button")) return;
+  if(e.target.closest&&e.target.closest("button, select")) return;
   if(e.key==="ArrowRight"||e.key==="Enter"||e.key===" "){e.preventDefault();mainAction();}
   if(e.key==="ArrowLeft") back();
 });
