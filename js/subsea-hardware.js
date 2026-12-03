@@ -2,6 +2,7 @@
 // All nine housings reuse the same mesh and the message still follows the outer seals.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { addCaustics } from './caustics.js';
 
 const tau = Math.PI * 2;
 
@@ -40,7 +41,7 @@ export function armouredCableMaterial() {
     if (color) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
-  return new THREE.MeshStandardMaterial({
+  return addCaustics(new THREE.MeshStandardMaterial({
     map: map(pigment, true),
     normalMap: map(normals, false),
     normalScale: new THREE.Vector2(0.76, 0.76),
@@ -48,7 +49,7 @@ export function armouredCableMaterial() {
     roughness: 0.7,
     metalness: 0.26,
     envMapIntensity: 0.44,
-  });
+  }), { scale: 0.42, strength: 0.45 });
 }
 
 function jacketTexture() {
