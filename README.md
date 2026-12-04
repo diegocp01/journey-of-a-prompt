@@ -68,7 +68,7 @@ This is a teaching model, not a network diagram. A few things are simplified on 
 
 - Finding the AI's address and the hops from machine to machine are left out, to keep the trip short.
 - This example home has fiber internet. On mobile data, the phone communicates with a cell site that connects to the carrier’s network. [Home fiber connection](https://www.att.com/blog/what-is-fiber-internet-answers-to-common-questions/) · [Cellular radio link](https://wireless.fcc.gov/fact1.pdf).
-- The route drawn on the planet (Florida to a data center in Northern Virginia) is an example. A trip like that stays on land; the sea-floor ride is there to show how the internet reaches other continents.
+- The route drawn on the planet (Florida to a data center in New York) is an example. A trip like that stays on land; the sea-floor ride is there to show how the internet reaches other continents.
 - The web of cables on the planet is a sketch, not the real cable map.
 - The numbers, addresses and word scores on screen are illustrative.
 
