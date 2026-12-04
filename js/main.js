@@ -90,8 +90,6 @@ function runTasks(){
 }
 /* the main button turns on as soon as the picture is done (openAt), even if lines of text are still to come.
    Lines keep appearing on their own while you wait; a tap moves straight on to the next screen. */
-const lineLimit=()=>gates.length?gates[0].t:endAt;
-const pendingLine=()=>softs.length>0&&softs[0]<=lineLimit()+.002;
 function jumpTo(t){while(clock<t){clock=Math.min(t,clock+.05);runTasks();}}
 /* one tap always moves on to the next screen, even if some lines of text have not come up yet */
 function skipAhead(){
@@ -1579,14 +1577,14 @@ function renderHUD(){
   }
   const stop=ui.stops[current],isModel=current===MODEL;
   const b=!isModel&&beat>=0?stop.beats[beat]:null;
-  const nextName=i=>`${ui.nextStep}: ${ui.stops[i].name} →`;
+  const nextName=i=>`${ui.nextStep}: ${ui.stops[i].name}`;
   let title,body,ticks="",labelTxt,shortLabel;
-  const g=stepping&&gates[0],open=busy&&!waiting&&clock>=openAt,more=open&&pendingLine();
-  if(g) labelTxt=g.label||ui.cont;
-  else if(more&&current===HOME&&replayed) labelTxt=ui.cont;
-  else if(isModel) labelTxt=sub<4?`${ui.nextStep}: ${ui.subs[sub+1].name} →`:nextName(HOME);
+  const g=stepping&&gates[0],open=busy&&!waiting&&clock>=openAt;
+  if(g){shortLabel=g.label;labelTxt=shortLabel||ui.cont;}
+  else if(busy&&current===HOME&&replayed){labelTxt=ui.cont;shortLabel=labelTxt;}
+  else if(isModel) labelTxt=sub<4?`${ui.nextStep}: ${ui.subs[sub+1].name}`:nextName(HOME);
   else if(!done&&!stepping){labelTxt=stop.action;shortLabel=labelTxt;}
-  else if(current===HOME){labelTxt=replayed?ui.restart:ui.replay;shortLabel="↻";}
+  else if(current===HOME){labelTxt=replayed?ui.restart:ui.replay;shortLabel=labelTxt;}
   else labelTxt=nextName(current+1);
   if(isModel){
     title=ui.subs[sub].title;body=itemHTML(subNote||ui.subs[sub].say,subNote?"note":"");
