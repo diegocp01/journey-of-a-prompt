@@ -547,7 +547,12 @@ cableCorridor(world,cable(inlandFiberPoints));
 // This house has wired fiber service. Its line joins the provider at the
 // roadside cabinet. The cell tower has its own connection to that network.
 const homeDropPoints=[[2.16,.07,.35],[5,.07,1.6],[15,.07,2.9],[36,.07,3.1],[52,.07,1.2],[62,.07,-3.4]];
-const homeDrop=cable(homeDropPoints,.045);
+cable(homeDropPoints,.045);
+// The cable enters the cabinet, while the envelope hovers in front of its service panel.
+const homeMessagePoints=homeDropPoints.map(([x,y,z])=>[x,y+.52,z]);
+const [providerX,providerY,providerZ]=homeDropPoints.at(-1);
+homeMessagePoints[homeMessagePoints.length-1]=[providerX+.48,providerY+.73,providerZ+1.65];
+const homeMessagePath=new THREE.CatmullRomCurve3(homeMessagePoints.map(v3),false,"catmullrom",.4);
 cable([[62,.07,-3.4],[64,.08,-2.8],[70,.1,-1.6]],.045);
 
 const seaCableRadius=.15, seaRepeaterStops=[.3,.5,.7];
@@ -1174,13 +1179,13 @@ const POSE=[
   {hero:[1.475,1.035,-.07],cam:[1.2,1.035,.05],look:[1.5,.975,-.012]}
 ];
 const TRAVEL=[null,null,
-  {env:[[65,.35,-2.8],[70,.35,-1.6],[85,1,-3.4],[100,1.1,0]],cam:[[63,3,2],[66,3,2.4],[80,3.4,2.4],[96,4.2,3.2]],dur:1.25},
+  {env:[[65,.59,-1.95],[70,.35,-1.6],[85,1,-3.4],[100,1.1,0]],cam:[[63,3,2],[66,3,2.4],[80,3.4,2.4],[96,4.2,3.2]],dur:1.25},
   {env:[[285,3,0],[298,2,0]],cam:[[274,4.6,3],[292,3,1.6]],dur:1.65}
 ];
 function homeRoute(){
   const router=writingDesk.router.localToWorld(V(0,.05,0));
   const points=[[1.47,.99,0],router.toArray(),[2.08,.77,router.z],
-    ...homeDropPoints.map(([x,y,z])=>[x,y+.24,z]),[70,.35,-1.6],[100,.35,0],[118,.6,0],
+    ...homeMessagePoints,[65,.59,-1.95],[70,.35,-1.6],[100,.35,0],[118,.6,0],
     [130,.8,0],[150,-8,0],[190,-12.3,0],[230,-8,0],[250,.8,0],[263,3,0],[285,3,0],
     [298,2,0],[306,1.8,0],[313.5,1.6,0],[316,1.6,2.6],[319,1.6,2.6],[339.74,1.52,3.32]];
   return new THREE.CatmullRomCurve3(points.map(v3),false,"centripetal");
@@ -1308,8 +1313,11 @@ const actions=[
     tween(2.45,.85,p=>hero.position.lerpVectors(router,wire,p),ease);
     // Cut outside the wall and follow the same service line along the street.
     const track=p=>{
-      homeDrop.getPointAt(.08+.92*p,hero.position);hero.position.y+=.24;
+      homeMessagePath.getPointAt(.08+.92*p,hero.position);
       camBase.copy(hero.position).add(V(-4.8,3.4,5.6));lookGoal.copy(hero.position);
+      const arrival=smooth(.88,1,p);
+      lookGoal.x+=(providerX-lookGoal.x)*arrival;
+      lookGoal.z+=(providerZ-lookGoal.z)*arrival;
     };
     at(3.5,()=>flash(()=>{track(0);lookCur.copy(lookGoal);}));
     tween(3.5,3.7,track,ease);
