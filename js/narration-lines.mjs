@@ -47,8 +47,8 @@ export const narrationLines = [
   },
   {
     "id": "data-center",
-    "en": "See that big building? It’s a data center. Inside, rows of computers share the work of answering your question.",
-    "es": "¿Ves ese edificio enorme? Es un centro de datos. Dentro, muchas computadoras se reparten el trabajo de responder tu pregunta."
+    "en": "This cable brings your question up from the ocean floor. On shore, it runs to a data center. The computers inside work together on your answer.",
+    "es": "Este cable lleva tu pregunta desde el fondo del mar hasta la costa. En tierra, llega a un centro de datos. Allí, muchas computadoras trabajan juntas para responderte."
   },
   {
     "id": "security",
