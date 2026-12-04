@@ -163,7 +163,10 @@ export function createPhotoGrip(parent, drawPhone, {onReady, onError}) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec2 reflectionUV = vMapUv - clamp(eyeSlope,vec2(-.65),vec2(.65))*vec2(.15,.073);
         float b = texture2D(treeReflection,reflectionUV).r;
-        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.),b*.75);`);
+        // Coated glass reflects little light face-on and more at a grazing angle.
+        float facing = inversesqrt(1. + dot(eyeSlope,eyeSlope));
+        float reflectance = mix(.025,.095,pow(1.-facing,2.));
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.),b*reflectance);`);
   };
 
   const blank = () => {
