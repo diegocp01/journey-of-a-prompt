@@ -21,7 +21,6 @@ import {byteHardware} from './byte-stage.js';
 import {makeEnvelope} from './envelope.js';
 import {addEarth} from './earth.js';
 import {createIntro,INTRO_AT} from './intro.js';
-import {createTunnel,TUNNEL_AT} from './tunnel.js';
 import {createCableCutaway,CUT_AT,CUT_SHOTS} from './cable-cutaway.js';
 import {tickCaustics} from './caustics.js';
 import {seaDetail,hallDetail,modelDetail} from './detail.js';
@@ -281,11 +280,9 @@ const GLOW=glowTex();
 /* the opening screen's little 3D model of the whole trip (see intro.js) */
 const introFx=createIntro(scene,GLOW,ui);
 let introOn=true;
-/* the ride inside the cable (see tunnel.js): it shows whenever the camera is there */
-const tunnelFx=createTunnel(scene,GLOW);
 /* the sea-floor cable cut open to show its layers (see cable-cutaway.js) */
 const cutFx=createCableCutaway(scene,GLOW);
-let tunnelFov=0,tunnelSpeed=1,dayK=1;
+let dayK=1;
 const tappables=[],placed={};
 function tap(obj,can,fn){obj.traverse(o=>{if(o.isMesh){o.userData.can=can;o.userData.tap=fn;tappables.push(o);}});}
 const stopTap=i=>[()=>current===i&&!done&&!busy,()=>mainAction()];
@@ -321,7 +318,6 @@ const fill=new THREE.PointLight(0xcfe0ff,0,60,1.6);scene.add(fill);
 
 const ZONES={
   cut:{fog:0x1d4c86,den:.045,sun:1.35,hemi:.55,fill:0,exp:.95,env:.45},
-  tunnel:{fog:0x04123f,den:0,sun:0,hemi:.4,fill:0,exp:1.05,env:.2},
   intro:{fog:0x060a1c,den:.014,sun:1.1,hemi:.75,fill:0,exp:1.02,env:.55},
   out:{fog:0xb9d3ea,den:.0026,sun:1.9,hemi:1.5,fill:0,exp:.95,env:.6},
   room:{fog:0xb9d3ea,den:.0026,sun:.55,hemi:1.25,fill:0,exp:.92,env:.5},
@@ -334,7 +330,6 @@ const zoneCur={fog:new THREE.Color(0xb9d3ea),den:.0026,sun:.55,hemi:1.25,fill:0,
 const zoneCol=new THREE.Color();
 function zoneOf(p){
   if(p.x<-3500) return "cut";
-  if(p.x<-2500) return "tunnel";
   if(p.x<-900) return "intro";
   if(p.x>1900) return "space";
   if(p.x>900) return "model";
@@ -1336,14 +1331,9 @@ const actions=[
     tween(3.5,3.7,track,ease);
     return 9;
   },
-  ()=>{ /* Ride the glass, reveal the cable layers, then follow the envelope along the sea floor. */
+  ()=>{ /* Reveal the cable layers, then follow the envelope along the sea floor. */
     const tmp=V(0,0,0);
-    hideGlobe();heroVis=0;hero.position.set(TUNNEL_AT.x+40,0,0);
-    camBase.copy(TUNNEL_AT);lookGoal.set(TUNNEL_AT.x+6,0,0);lookCur.copy(lookGoal);
-    tunnelFov=.55;tunnelSpeed=1.3;
-    tween(0,.5,p=>{tunnelFov=.55+.45*p;},ease);
-    setLegend(true);
-    tween(.65,.35,p=>{tunnelSpeed=1.3-p*1.05;},ease);
+    hideGlobe();heroVis=0;setLegend(true);
     let coastCamera;
     const rideTo=p=>{
       coastCamera.getPointAt(p,camBase);
@@ -1355,21 +1345,17 @@ const actions=[
       lookGoal.y+=.24*contact;
       lookCur.lerp(lookGoal,.5);
     };
-    /* after about one second, a flash: the cable lying on the sea floor, cut open.
-       Its layers slide out one by one, the glass threads come out of the blue tube, then laser flashes race along them */
     const C=(k,i)=>CUT_AT.clone().add(CUT_SHOTS[k][i]);
     const shot=(from,to,delay,dur)=>{const a0=C(from,0),a1=C(to,0),b0=C(from,1),b1=C(to,1);tween(delay,dur,p=>{camBase.lerpVectors(a0,a1,p);lookGoal.lerpVectors(b0,b1,p);},ease);};
-    at(1,()=>flash(()=>{
-      cutFx.reset();heroVis=0;tunnelFov=0;
-      camBase.copy(C("face",0)).addScaledVector(V(1,.2,.9),.6);lookGoal.copy(C("face",1));lookCur.copy(lookGoal);
-      tween(0,.9,p=>{camBase.copy(C("face",0)).addScaledVector(V(1,.2,.9),.6*(1-p));},ease);
-      tween(.7,1.7,p=>{cutFx.state.peel=p;},ease);
-      shot("face","layers",.8,1.4);
-      shot("layers","core",2.3,1.1);
-      tween(2.5,1.3,p=>{cutFx.state.fibres=p;},ease);
-      tween(2.9,.35,p=>{cutFx.state.lasers=p;});
-      shot("core","fibres",3.4,1.4);
-    }));
+    cutFx.reset();
+    camBase.copy(C("face",0)).addScaledVector(V(1,.2,.9),.6);lookGoal.copy(C("face",1));lookCur.copy(lookGoal);
+    tween(0,.9,p=>{camBase.copy(C("face",0)).addScaledVector(V(1,.2,.9),.6*(1-p));},ease);
+    tween(.7,1.7,p=>{cutFx.state.peel=p;},ease);
+    shot("face","layers",.8,1.4);
+    shot("layers","core",2.3,1.1);
+    tween(2.5,1.3,p=>{cutFx.state.fibres=p;},ease);
+    tween(2.9,.35,p=>{cutFx.state.lasers=p;});
+    shot("core","fibres",3.4,1.4);
     at(6.2,()=>flash(()=>{
       placeAt(2);heroDark=0;setLegend(false);
       coastCamera=new THREE.CatmullRomCurve3([camBase.clone(),...[[124,3.2,2.6],[140,-3.4,2.6],[165,-10.3,3],[190,-11.6,3.4],[215,-10.3,3],[240,-3.4,2.6],[252,2.6,3],[257,4.2,3.6]].map(v3)],false,"catmullrom",.35);
@@ -1685,7 +1671,6 @@ function zoneVis(zn){
   sun.castShadow=world.visible && Z.sun>0 || zn==="intro" || zn==="cut";
   ms.visible=zn==="model";
   scene.environment=(zn==="out"||zn==="room"||zn==="sea")&&skyEnv?skyEnv:roomEnv;
-  if((zn==="tunnel")!==tunnelFx.root.visible) tunnelFx.show(zn==="tunnel");
   cutFx.show(zn==="cut");
   skyGroup.visible=zn==="out"||zn==="room";
   setShadowExt(zn==="room"?6:zn==="cut"?9:45);
@@ -1707,7 +1692,7 @@ function showsNarratedSubject(cue,zone){
     case "wireless": return zone==="room" && stageOn<.15;
     case "radio": return (zone==="room" && waveCore.visible) || (zone==="out" && heroVis>.5);
     case "route": return globe.visible && !webOn && globeLabels.every(label=>label.visible);
-    case "fiber": return tunnelFx.root.visible || cutFx.root.visible;
+    case "fiber": return cutFx.root.visible;
     case "seafloor": return zone==="sea" && heroVis>.5;
     case "data-center": return zone==="dc" && !globe.visible;
     case "security": return zone==="dc" && secState==="checking";
@@ -1737,7 +1722,6 @@ function frame(){
 function step(dt,draw){
   amb+=dt;tickNature(amb);
   if(introOn){introFx.tick(amb);introCam(false);}
-  tunnelFx.tick(amb,dt,tunnelSpeed);
   cutFx.tick(amb);tickCaustics(amb);
   if(typeof seaTick==="function"){seaTick(amb,camBase.x);if(ms.visible) modelTick(amb);}
   if(!waiting){
@@ -1865,12 +1849,8 @@ function step(dt,draw){
   updateWater(amb,camera);
   scene.fog.color.copy(zoneCur.fog);bgColor.copy(zoneCur.fog);scene.fog.density=Math.max(zoneCur.den,zn==="out"?.022*smooth(65,115,camera.position.x)*(1-smooth(155,220,camera.position.x)):0);
   scene.background=zn==="intro"?introBg:bgColor;
-  /* inside the cable: the ride is only there while the camera is, with a much wider view for the feeling of speed */
-  if(zn!=="tunnel") tunnelFov=0;
   bokeh.enabled=zn==="cut";
   if(bokeh.enabled){bokeh.uniforms.focus.value=camera.position.distanceTo(lookCur);bokeh.uniforms.aspect.value=camera.aspect;}
-  const fovNow=(camera.aspect<1?60:45)+(camera.aspect<1?38:52)*tunnelFov;
-  if(Math.abs(camera.fov-fovNow)>.01){camera.fov=fovNow;camera.updateProjectionMatrix();}
   /* cable lights are strong in the dark and quiet in daylight, where a bright glow looks painted on */
   dayK+=((zn==="out"||zn==="room"?1:0)-dayK)*k;
   cableMat.emissiveIntensity=1.5-1.15*dayK;pulses.material.emissiveIntensity=3.6-2.5*dayK;
@@ -1931,7 +1911,6 @@ frame();
     P(POSE[0]),P(POSE[HOME]),[[1.3,1.5,.1],[2.7,1.7,0]],                    /* the phone, the room */
     [[1.54,.95,.36],[1.87,.8,.34]],[[33.2,26.7,-2.3],[42,28.4,-8]],[[57.2,3.7,2.2],[62,.31,-3.4]], /* desk router, cellular alternative, provider */
     P(POSE[2]),[[140,-3.4,2.6],[160,-10.7,0]],[[190,-11.6,3.4],[193,-13.4,0]],[[252,2.6,3],[262,1,0]], /* the shore, the sea floor */
-    [[TUNNEL_AT.x,0,0],[TUNNEL_AT.x+6,0,0]],                                 /* inside the cable */
     [[280,12,18],[306,2,0]],P(POSE[3]),[[303.4,2.6,1.8],[312,2.5,0]],P(GPU_POSE), /* the data center, outside and in */
     [[MX,ROW_Y+1,14],[MX,ROW_Y,0]],                                          /* inside the AI */
     [[GC.x,GC.y+8,GC.z+34],[GC.x,GC.y,GC.z]]                                 /* the planet */
@@ -1949,7 +1928,7 @@ frame();
   const restore=()=>{extras().forEach(o=>{if(o.userData.warmWas===undefined) return;o.visible=o.userData.warmWas;delete o.userData.warmWas;});globe.visible=false;camera.position.copy(camBase);};
   /* things the story only shows later (inside a part of the world that is on) are switched on for a moment too.
      Parts switched off for this view stay off, and so does anything holding a light, so the lighting matches the screen. */
-  const zoneParts=new Set([world,landscape,introFx.root,ms,skyGroup,campus,roofHardware,dataHallFittings,tunnelFx.root,cutFx.root,globe,seaLabel]);
+  const zoneParts=new Set([world,landscape,introFx.root,ms,skyGroup,campus,roofHardware,dataHallFittings,cutFx.root,globe,seaLabel]);
   const hasLight=o=>{let l=false;o.traverse(c=>{if(c.isLight) l=true;});return l;};
   const unhide=()=>{
     const shown=[];

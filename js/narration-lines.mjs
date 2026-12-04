@@ -37,8 +37,8 @@ export const narrationLines = [
   },
   {
     "id": "fiber",
-    "en": "For a moment, you’re riding inside a thread of glass. Your question races through it as flashes of light.",
-    "es": "Por un momento viajas dentro de un hilo de vidrio. Tu pregunta corre por él en forma de destellos de luz."
+    "en": "Watch the cable open up. Those thin threads inside are glass. Flashes of light carry your question through them.",
+    "es": "Mira cómo se abre el cable. Esos hilos tan finos son de vidrio. Por ellos viaja tu pregunta en forma de destellos de luz."
   },
   {
     "id": "seafloor",
