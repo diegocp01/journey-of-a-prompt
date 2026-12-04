@@ -32,7 +32,7 @@ export const appCopy={
     ],
     finale:["The whole trip",[["20 seconds","from Send to answer. Almost all of it is the AI thinking."],"In 1858, the first ocean cable needed <b>16 hours</b> for 98 words.","Nobody owns the internet. Billions of machines just pass it on."]],
     subs:[
-      {name:"Split",title:"How does the AI read your words?",say:"Each piece of text is a <b>token</b>. Pick one to see its number."},
+      {name:"Split",title:"How does the AI read your words?",say:"A barcode identifies a product. A <b>token ID</b> identifies a piece of text. Tap one."},
       {name:"Meaning",title:"Give each piece meaning",say:"A list of numbers, like a <b>fingerprint</b>. Tap a word."},
       {name:"Links",title:"Words look at each other",say:"Thicker line, stronger <b>link</b>. Tap a word."},
       {name:"Next word",title:"Score the next word",say:"Every possible word gets a <b>score</b>."},
@@ -92,7 +92,7 @@ export const appCopy={
     ],
     finale:["Todo el viaje",[["20 segundos","de Enviar a la respuesta. Casi todo es la IA pensando."],"En 1858, el primer cable oceánico necesitó <b>16 horas</b> para 98 palabras.","Nadie es dueño de internet. Miles de millones de máquinas solo lo pasan."]],
     subs:[
-      {name:"Separar",title:"¿Cómo lee la IA tus palabras?",say:"Cada fragmento de texto es un <b>token</b>. Elige uno para ver su número."},
+      {name:"Separar",title:"¿Cómo lee la IA tus palabras?",say:"Un código de barras identifica un producto. El <b>ID de un token</b> identifica un trocito de texto. Toca uno."},
       {name:"Significado",title:"Dar significado a cada pieza",say:"Una lista de números, como una <b>huella digital</b>. Toca una palabra."},
       {name:"Conexiones",title:"Las palabras se miran",say:"Línea más gruesa, <b>conexión</b> más fuerte. Toca una palabra."},
       {name:"Siguiente palabra",title:"Puntuar la siguiente palabra",say:"Cada palabra posible recibe un <b>puntaje</b>."},
