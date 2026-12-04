@@ -1,4 +1,4 @@
-// The surface and cloud deck share geographic UVs. Route markers sit above both.
+// Composite the cloud cover with the surface so they share one depth sample at every viewing angle.
 import * as THREE from 'three';
 
 export function addEarth(globe, radius) {
@@ -24,7 +24,7 @@ export function addEarth(globe, radius) {
       radial = normal;
       vec4 world = modelMatrix * vec4(position, 1.);
       towardEye = cameraPosition - world.xyz;
-      gl_Position = projectionMatrix * viewMatrix * world;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
     }`;
   const header = `
     varying vec2 geoUV;
@@ -64,19 +64,11 @@ export function addEarth(globe, radius) {
       vec3 color = mix(albedo*.065 + cities, lit + vec3(.47,.57,.68)*glint, day);
       float rim = pow(1.-clamp(dot(v,n),0.,1.), 3.4);
       color += vec3(.038,.19,.48)*rim*(.15+.85*day);
-      gl_FragColor=vec4(color,1.);
+      float density = smoothstep(.12,.91,texture2D(relief,geoUV,.5).b);
+      float daylight = smoothstep(-.18,.58,dot(n,sunward));
+      vec3 cloud = mix(vec3(.035,.052,.092),vec3(.82,.88,.97),daylight);
+      gl_FragColor=vec4(mix(color,cloud,density*.88),1.);
     }`,
-  );
-  shell(
-    'Cloud deck',
-    1.004,
-    `
-    void main() {
-      float density = smoothstep(.12,.91,texture2D(relief,geoUV).b);
-      float daylight = smoothstep(-.18,.58,dot(normalize(radial),sunward));
-      gl_FragColor=vec4(mix(vec3(.035,.052,.092),vec3(.82,.88,.97),daylight),density*.88);
-    }`,
-    { transparent: true, depthWrite: false },
   );
   shell(
     'Atmospheric limb',
