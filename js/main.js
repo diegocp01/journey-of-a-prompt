@@ -76,7 +76,7 @@ function gate(delay,fn,label){gates.push({t:clock+delay-.001,fn,label});gates.so
 function release(){if(!waiting) return;waiting=false;const g=gates.shift();if(g.fn) g.fn();renderHUD();}
 function at(delay,fn){tasks.push({start:clock+delay,dur:0,fn});}
 function tween(delay,dur,fn,easing){tasks.push({start:clock+delay,dur,fn,easing});}
-function clearTasks(){cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];liveTimer=null;gates=[];waiting=false;stepping=false;realSpeed=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;softs=[];readUntil=0;openAt=Infinity;setLegend(false);}
+function clearTasks(){mapFade.getAnimations().forEach(a=>a.cancel());cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];liveTimer=null;gates=[];waiting=false;stepping=false;realSpeed=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;softs=[];readUntil=0;openAt=Infinity;setLegend(false);}
 /* the small "hair next to a glass thread" panel above the bottom bar */
 function setLegend(on){$("sizeLegend").classList.toggle("on",on);}
 function runTasks(){
@@ -105,7 +105,17 @@ function skipAhead(){
 /* =====================================================================
    RENDERER
    ===================================================================== */
-const canvas=$("gl");
+const canvas=$("gl"),mapFade=$("mapFade");
+const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
+// The street and globe use different scales. Dissolve from the last rendered view at the scale change.
+function dissolveView(){
+  if(reducedMotion.matches) return;
+  composer.render();
+  mapFade.width=canvas.width;mapFade.height=canvas.height;
+  mapFade.getContext("2d").drawImage(canvas,0,0);
+  mapFade.getAnimations().forEach(a=>a.cancel());
+  mapFade.animate([{opacity:1},{opacity:0}],{duration:420,easing:"ease-out"});
+}
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:"high-performance"});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
 renderer.shadowMap.enabled=true;
@@ -605,7 +615,8 @@ const dnsTex=canvasTex(1024,683,(g,w,h)=>{
    WORLD: data center
    ===================================================================== */
 const dataHallFittings=new THREE.Group(),roofHardware=new THREE.Group();
-world.add(dataHallFittings,roofHardware);
+const campus=new THREE.Group();campus.name="New York data center";
+world.add(campus);campus.add(dataHallFittings,roofHardware);
 let secState="idle",tickGate,laser,greenMats=[],chips=[],nums=[],archStrips;
 const secTex=canvasTex(640,150,(g,w,h)=>{
   const L=ui.labels,ok=secState==="ok";
@@ -620,53 +631,55 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
 });
 {
   const fac=pbr(M(0x262d3f,{r:.6,m:.2}),"concrete_wall_008",{tint:0x5d6680}),inw=pbr(M(0x1b2233,{r:.75}),"concrete_wall_008",{tint:0x4a5270}),flo=lobbyTerrazzo(),cyan=E(0x35d6ff,2.2);
-  const apron=new THREE.Mesh(new THREE.PlaneGeometry(40,30),pbr(M(0x3b3f47,{r:.9}),"asphalt_02",{rough:true,repeat:[10,7.5]}));apron.rotation.x=-Math.PI/2;apron.position.set(281,-.005,0);apron.receiveShadow=true;world.add(apron);
+  const campusBox=(x0,x1,y0,y1,z0,z1,mat,opts)=>bx(x0,x1,y0,y1,z0,z1,mat,{...opts,parent:campus});
+  const campusCylinder=(r0,r1,h,mat,x,y,z,seg)=>cyl(r0,r1,h,mat,x,y,z,seg,campus);
+  const apron=new THREE.Mesh(new THREE.PlaneGeometry(40,30),pbr(M(0x3b3f47,{r:.9}),"asphalt_02",{rough:true,repeat:[10,7.5]}));apron.rotation.x=-Math.PI/2;apron.position.set(281,-.005,0);apron.receiveShadow=true;campus.add(apron);
   /* shell */
-  bx(300,300.4,0,12,-25,-2,fac,{tile:5});bx(300,300.4,0,12,2,25,fac,{tile:5});bx(300,300.4,4,12,-2,2,fac,{tile:5});
-  bx(399.6,400,0,12,-25,25,fac,{tile:5});bx(300,400,0,12,-25.4,-25,fac,{tile:5});bx(300,400,0,12,25,25.4,fac,{tile:5});bx(300,400,12,12.4,-25.4,25.4,fac,{tile:5});
-  bx(300.4,399.6,5,5.3,-25,25,inw,{cast:false,tile:5});
-  bx(299.92,300,0,4,-2.16,-2,cyan,{cast:false});bx(299.92,300,0,4,2,2.16,cyan,{cast:false});bx(299.92,300,4,4.16,-2.16,2.16,cyan,{cast:false});
-  bx(299.92,300,11.3,11.42,-25,25,cyan,{cast:false});bx(299.92,300,8.2,8.26,-25,25,E(0x35d6ff,.9),{cast:false});
+  campusBox(300,300.4,0,12,-25,-2,fac,{tile:5});campusBox(300,300.4,0,12,2,25,fac,{tile:5});campusBox(300,300.4,4,12,-2,2,fac,{tile:5});
+  campusBox(399.6,400,0,12,-25,25,fac,{tile:5});campusBox(300,400,0,12,-25.4,-25,fac,{tile:5});campusBox(300,400,0,12,25,25.4,fac,{tile:5});campusBox(300,400,12,12.4,-25.4,25.4,fac,{tile:5});
+  campusBox(300.4,399.6,5,5.3,-25,25,inw,{cast:false,tile:5});
+  campusBox(299.92,300,0,4,-2.16,-2,cyan,{cast:false});campusBox(299.92,300,0,4,2,2.16,cyan,{cast:false});campusBox(299.92,300,4,4.16,-2.16,2.16,cyan,{cast:false});
+  campusBox(299.92,300,11.3,11.42,-25,25,cyan,{cast:false});campusBox(299.92,300,8.2,8.26,-25,25,E(0x35d6ff,.9),{cast:false});
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(13,1.9),new THREE.MeshBasicMaterial({map:signTex.tex,transparent:true}));
-  sign.rotation.y=-Math.PI/2;sign.position.set(299.9,6.2,0);world.add(sign);
+  sign.rotation.y=-Math.PI/2;sign.position.set(299.9,6.2,0);campus.add(sign);
   const cool=new THREE.InstancedMesh(new THREE.BoxGeometry(4,1.6,4),M(0x565d68,{r:.7,m:.3}),27),d=new THREE.Object3D();let n=0;
   for(let x=312;x<=392;x+=10) for(let z=-14;z<=14;z+=14){d.position.set(x,13.2,z);d.updateMatrix();cool.setMatrixAt(n++,d.matrix);}
-  cool.castShadow=true;world.add(cool);
+  cool.castShadow=true;campus.add(cool);
   /* ---- the outside of the building: wall ribs, a band of windows, loading doors, roof fans, a yard ---- */
   {
     const rib=M(0x1a2030,{m:.5,r:.45,env:.7}),glassM=M(0x27405c,{m:.7,r:.12,env:1.4}),capM=M(0x3a4254,{m:.6,r:.4,env:.6}),yellow=M(0xf2b619,{r:.6,env:.2}),whiteM=M(0xdfe3e8,{r:.6,env:.3}),darkM=M(0x23272e,{m:.5,r:.5,env:.5});
     for(let z=-25;z<=25;z+=5){
-      if(Math.abs(z)>1) bx(299.84,300,0,12,z-.14,z+.14,rib,{cast:false});
-      if(z<25) bx(299.9,300,9.1,10.5,z+.34,z+4.66,glassM,{cast:false});
+      if(Math.abs(z)>1) campusBox(299.84,300,0,12,z-.14,z+.14,rib,{cast:false});
+      if(z<25) campusBox(299.9,300,9.1,10.5,z+.34,z+4.66,glassM,{cast:false});
     }
-    bx(299.7,300.5,12.4,12.75,-25.5,25.5,capM);
+    campusBox(299.7,300.5,12.4,12.75,-25.5,25.5,capM);
     /* canopy over the entrance */
-    bx(298.4,300,4.3,4.5,-3.2,3.2,capM);cyl(.06,.06,4.3,capM,298.5,2.15,-3.05,8);cyl(.06,.06,4.3,capM,298.5,2.15,3.05,8);
+    campusBox(298.4,300,4.3,4.5,-3.2,3.2,capM);campusCylinder(.06,.06,4.3,capM,298.5,2.15,-3.05,8);campusCylinder(.06,.06,4.3,capM,298.5,2.15,3.05,8);
     /* two loading doors with ribbed shutters, guarded by yellow posts */
     const shut=canvasTex(64,64,(g,w,h)=>{g.fillStyle="#5f6774";g.fillRect(0,0,w,h);for(let y=0;y<h;y+=8){g.fillStyle="#7b8492";g.fillRect(0,y,w,3);g.fillStyle="#3d444f";g.fillRect(0,y+6,w,2);}});
     shut.redraw();shut.tex.wrapS=shut.tex.wrapT=THREE.RepeatWrapping;shut.tex.repeat.set(1,6);
     const shutM=new THREE.MeshStandardMaterial({map:shut.tex,roughness:.5,metalness:.6,envMapIntensity:.6});
     [-16,16].forEach(z=>{
-      const dr=new THREE.Mesh(new THREE.PlaneGeometry(4.4,4.2),shutM);dr.rotation.y=-Math.PI/2;dr.position.set(299.93,2.1,z);world.add(dr);
-      bx(299.8,300,4.2,4.5,z-2.4,z+2.4,capM,{cast:false});bx(299.8,300,0,4.2,z-2.4,z-2.2,capM,{cast:false});bx(299.8,300,0,4.2,z+2.2,z+2.4,capM,{cast:false});
-      [-1.9,-.65,.65,1.9].forEach(dz=>{cyl(.1,.1,1,yellow,298.6,.5,z+dz,10);});
+      const dr=new THREE.Mesh(new THREE.PlaneGeometry(4.4,4.2),shutM);dr.rotation.y=-Math.PI/2;dr.position.set(299.93,2.1,z);campus.add(dr);
+      campusBox(299.8,300,4.2,4.5,z-2.4,z+2.4,capM,{cast:false});campusBox(299.8,300,0,4.2,z-2.4,z-2.2,capM,{cast:false});campusBox(299.8,300,0,4.2,z+2.2,z+2.4,capM,{cast:false});
+      [-1.9,-.65,.65,1.9].forEach(dz=>{campusCylinder(.1,.1,1,yellow,298.6,.5,z+dz,10);});
     });
     /* a fan on every roof cooling unit */
     const fanG=new THREE.CylinderGeometry(1.5,1.5,.16,24),fans=new THREE.InstancedMesh(fanG,darkM,27),hubs=new THREE.InstancedMesh(new THREE.CylinderGeometry(.3,.3,.3,12),capM,27),o=new THREE.Object3D();let k=0;
     for(let x=312;x<=392;x+=10) for(let z=-14;z<=14;z+=14){o.position.set(x,14.08,z);o.updateMatrix();fans.setMatrixAt(k,o.matrix);hubs.setMatrixAt(k++,o.matrix);}
-    world.add(fans,hubs);
+    campus.add(fans,hubs);
     chillerGuards(roofHardware);
     /* outside yard: a fuel tank and generators for when the power fails, and parking lines */
     [[-13],[13]].forEach(([z])=>{
-      const tank=new THREE.Mesh(new THREE.CapsuleGeometry(1.1,4.2,8,20),whiteM);tank.rotation.x=Math.PI/2;tank.position.set(291,1.55,z*1.25);tank.castShadow=true;world.add(tank);
-      [-1.5,1.5].forEach(dz=>bx(290.4,291.6,0,.5,z*1.25+dz-.15,z*1.25+dz+.15,darkM));
-      [0,1].forEach(i=>{const gx=283-i*5.5;bx(gx-2,gx+2,0,2.1,z*1.25-1.1,z*1.25+1.1,M(0x4b6a52,{r:.6,m:.3,env:.4}));bx(gx-1.7,gx+1.7,2.1,2.3,z*1.25-.9,z*1.25+.9,darkM);cyl(.12,.12,1.2,darkM,gx+1.2,2.9,z*1.25,8);});
+      const tank=new THREE.Mesh(new THREE.CapsuleGeometry(1.1,4.2,8,20),whiteM);tank.rotation.x=Math.PI/2;tank.position.set(291,1.55,z*1.25);tank.castShadow=true;campus.add(tank);
+      [-1.5,1.5].forEach(dz=>campusBox(290.4,291.6,0,.5,z*1.25+dz-.15,z*1.25+dz+.15,darkM));
+      [0,1].forEach(i=>{const gx=283-i*5.5;campusBox(gx-2,gx+2,0,2.1,z*1.25-1.1,z*1.25+1.1,M(0x4b6a52,{r:.6,m:.3,env:.4}));campusBox(gx-1.7,gx+1.7,2.1,2.3,z*1.25-.9,z*1.25+.9,darkM);campusCylinder(.12,.12,1.2,darkM,gx+1.2,2.9,z*1.25,8);});
     });
     const lines=canvasTex(256,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle="rgba(235,235,225,.85)";for(let x=8;x<w;x+=32) g.fillRect(x,0,3,h);});
     lines.redraw();
-    [-9.6,9.6].forEach(z=>{const pl=new THREE.Mesh(new THREE.PlaneGeometry(22,4.6),new THREE.MeshStandardMaterial({map:lines.tex,transparent:true,roughness:.9,depthWrite:false}));pl.rotation.x=-Math.PI/2;pl.position.set(275,.012,z);world.add(pl);});
+    [-9.6,9.6].forEach(z=>{const pl=new THREE.Mesh(new THREE.PlaneGeometry(22,4.6),new THREE.MeshStandardMaterial({map:lines.tex,transparent:true,roughness:.9,depthWrite:false}));pl.rotation.x=-Math.PI/2;pl.position.set(275,.012,z);campus.add(pl);});
   }
-  facilityEntrance(world);
+  facilityEntrance(campus);
   model("security_camera_01",m=>{[[304.5,-5.95,0],[304.5,5.95,Math.PI]].forEach(([x,z,r])=>{const c=m.clone();c.position.set(x,4.2,z);c.rotation.y=r;dataHallFittings.add(c);});placed.cam=m;});
   const hallBox=(x0,x1,y0,y1,z0,z1,mat,opts)=>bx(x0,x1,y0,y1,z0,z1,mat,{parent:dataHallFittings,...opts});
   /* lobby */
@@ -816,8 +829,10 @@ function arcPts(a,b,n,lift){
   return out;
 }
 let globeOn=false,webOn=false,gAng=0,webP=0;
-const globeLabels=[],gTmp=V(0,0,0),gRight=V(1,0,0);
-const HOME_LL=[28.4,-81.5],FAR_LL=[39,-77.5],GDIR=ll(33.5,-75.5,1);
+const globeLabels=[],routePins=[],gTmp=V(0,0,0),gRight=V(1,0,0),gUp=V(0,1,0);
+const HOME_LL=[28.4,-81.5],FAR_LL=[40.71,-74.01],GDIR=ll(35.2,-73.8,1);
+const floridaDirection=ll(...HOME_LL,1);
+let regionZoom=1;
 const routeCurve=new THREE.CatmullRomCurve3(arcPts(HOME_LL,FAR_LL,64,.085)),ROUTE_SEG=120;
 // Draw the traveling light inside the route itself. Its footprint follows the
 // curve and shares the route's depth at every camera angle.
@@ -868,7 +883,7 @@ function setWeb(p){webP=p;web.geometry.setDrawRange(0,Math.floor(web.userData.n*
     // Dark rims keep both endpoints legible over bright cloud and land.
     const dot=endpointMarker(i ? "#ffb84f" : "#53cfff");
     dot.position.copy(ll(p[0],p[1],GR*1.035));
-    globe.add(dot);
+    globe.add(dot);routePins.push(dot);
     const sp=textSprite(ui.labels[key],1.15,{plain:true});sp.material.fog=false;sp.material.depthTest=false;sp.renderOrder=5;sp.userData.anchor=ll(p[0],p[1],GR*1.03);sp.userData.nat=sp.scale.clone();
     const set0=sp.userData.set;sp.userData.set=t=>{set0(t);sp.userData.nat=sp.scale.clone();};
     globe.add(sp);labels.push({sp,key});globeLabels.push(sp);
@@ -911,7 +926,7 @@ function setWeb(p){webP=p;web.geometry.setDrawRange(0,Math.floor(web.userData.n*
 }
 /* cut to the planet ("route" draws the trip, "web" adds every cable) and back to the world */
 function showGlobe(mode){
-  globeOn=true;webOn=mode==="web";gAng=0;web.visible=webOn;
+  regionZoom=1;globeOn=true;webOn=mode==="web";gAng=0;web.visible=webOn;
   if(webOn){setRoute(1);setWeb(0);tween(.3,2.4,p=>setWeb(p));}
   else{setRoute(0);tween(.5,1.8,p=>setRoute(p),ease);}
 }
@@ -1417,7 +1432,15 @@ function go(i,cut){
     if(!cinematic){resetStop(0);phoneState.mode="sent";redrawPhone();}
     placeAt(1);busy=false;renderHUD();return;
   }
-  if(!cinematic){
+  if(i===2 && cinematic && !reducedMotion.matches){
+    const start=camBase.clone(),above=hero.position.clone().add(V(-9,42,12));
+    tween(0,.95,p=>camBase.lerpVectors(start,above,p),ease);
+    at(.95,()=>{dissolveView();showGlobe("route");regionZoom=0;});
+    tween(.95,1.25,p=>{regionZoom=p;},ease);
+    at(2.2,()=>{busy=false;renderHUD();});
+    return;
+  }
+  if(!cinematic || i===2){
     if(i===MODEL){lockGoal=lockOn=0;setSub(0);return;}
     placeAt(i);
     if(i===2) showGlobe("route");
@@ -1441,7 +1464,18 @@ function go(i,cut){
   }
   const t=TRAVEL[i],P=POSE[i];
   travel({env:[...t.env,P.hero],cam:[...t.cam,P.cam],look:P.look,dur:t.dur});
-  at(t.dur,()=>{if(i===2) showGlobe("route");busy=false;renderHUD();});
+  at(t.dur,()=>{busy=false;renderHUD();});
+}
+function descendToFiber(){
+  busy=true;openAt=Infinity;renderHUD();
+  tween(0,.95,p=>{regionZoom=1-p;},ease);
+  const ridge=V(113,29,10),shore=V(128,.68,1.45),landing=V(129,.07,0);
+  at(.95,()=>{
+    dissolveView();hideGlobe();
+    camBase.copy(ridge);lookGoal.copy(landing);lookCur.copy(landing);heroVis=0;
+  });
+  tween(.95,1.1,p=>camBase.lerpVectors(ridge,shore,p),ease);
+  at(2.05,()=>{dissolveView();runAction();});
 }
 function runAction(){
   busy=true;stepping=true;beat=0;item=0;boost=1;
@@ -1464,7 +1498,8 @@ function mainAction(){
   if(current===MODEL){sub<4?setSub(sub+1):go(HOME);return;}
   if(!done){
     if(current===0){busy=true;renderHUD();tween(0,.4,p=>setThumb(p),ease);tween(.3,.42,p=>{tapFx=p;redrawPhone();});at(.74,()=>{tapFx=0;runAction();});tween(.8,.4,p=>setThumb(1-p),ease);return;}
-    runAction();return;
+    if(current===2 && globeOn && !reducedMotion.matches) descendToFiber(); else runAction();
+    return;
   }
   if(current===HOME){if(replayed){showIntro();}else replay();return;}
   go(current+1);
@@ -1658,6 +1693,7 @@ function zoneVis(zn){
   setShadowExt(zn==="room"?6:zn==="cut"?9:45);
   writingDesk.updateView(camera,zn==="room");
   seaLabel.visible=zn==="sea";
+  campus.visible=c.x>=245 && world.visible;
   roofHardware.visible=c.x>240&&c.x<445&&zn!=="dc";
   dataHallFittings.visible=c.x>249&&c.x<410&&Math.abs(c.z)<45&&c.y<14;
 }
@@ -1779,14 +1815,23 @@ function step(dt,draw){
   globe.visible=globeOn&&stageOn<.6;
   if(globeOn){
     if(webOn) gAng+=dt*.045;
-    const gDist=camera.aspect<1?(webOn?45:26):(webOn?34:20),gf=gDist/34;
-    tmpV.copy(GDIR).applyAxisAngle(UP,gAng+Math.sin(amb*.22)*.03);
+    const overview=camera.aspect<1?(webOn?45:26):(webOn?34:22);
+    const gDist=GR+1.2*Math.pow((overview-GR)/1.2,regionZoom),gf=gDist/34;
+    tmpV.lerpVectors(floridaDirection,GDIR,regionZoom).normalize().applyAxisAngle(UP,gAng+Math.sin(amb*.22)*.03);
     camera.position.copy(GC).addScaledVector(tmpV,gDist);camera.lookAt(GC);camera.updateMatrixWorld();
+    const reveal=smooth(.28,.86,regionZoom);
+    routePins.forEach(pin=>pin.scale.setScalar(.42*reveal));
+    routeTube.visible=reveal>.4;
     gRight.setFromMatrixColumn(camera.matrixWorld,0);
+    gUp.setFromMatrixColumn(camera.matrixWorld,1);
     globeLabels.forEach(sp=>{
       sp.scale.copy(sp.userData.nat).multiplyScalar(gf);
-      sp.position.copy(sp.userData.anchor).addScaledVector(gRight,sp.scale.x/2+.3*gf);
-      sp.visible=!webOn&&gTmp.copy(sp.userData.anchor).normalize().dot(tmpV)>.3;
+      sp.position.copy(sp.userData.anchor);
+      if(camera.aspect<1){
+        sp.scale.multiplyScalar(.75);
+        sp.position.addScaledVector(gUp,-sp.scale.y*.6-.2);
+      }else sp.position.addScaledVector(gRight,sp.scale.x/2+.3*gf);
+      sp.visible=!webOn&&regionZoom>.85&&gTmp.copy(sp.userData.anchor).normalize().dot(tmpV)>.3;
     });
   }
   const focus=globeOn?GC:lookCur;
@@ -1820,7 +1865,7 @@ function step(dt,draw){
   zoneCur.env+=(Z.env-zoneCur.env)*k;
   scene.environmentIntensity=zoneCur.env;
   updateWater(amb,camera);
-  scene.fog.color.copy(zoneCur.fog);bgColor.copy(zoneCur.fog);scene.fog.density=zoneCur.den;
+  scene.fog.color.copy(zoneCur.fog);bgColor.copy(zoneCur.fog);scene.fog.density=Math.max(zoneCur.den,zn==="out"?.022*smooth(65,115,camera.position.x)*(1-smooth(155,220,camera.position.x)):0);
   scene.background=zn==="intro"?introBg:bgColor;
   /* inside the cable: the ride is only there while the camera is, with a much wider view for the feeling of speed */
   if(zn!=="tunnel") tunnelFov=0;
@@ -1906,7 +1951,7 @@ frame();
   const restore=()=>{extras().forEach(o=>{if(o.userData.warmWas===undefined) return;o.visible=o.userData.warmWas;delete o.userData.warmWas;});globe.visible=false;camera.position.copy(camBase);};
   /* things the story only shows later (inside a part of the world that is on) are switched on for a moment too.
      Parts switched off for this view stay off, and so does anything holding a light, so the lighting matches the screen. */
-  const zoneParts=new Set([world,landscape,introFx.root,ms,skyGroup,roofHardware,dataHallFittings,tunnelFx.root,cutFx.root,globe,seaLabel]);
+  const zoneParts=new Set([world,landscape,introFx.root,ms,skyGroup,campus,roofHardware,dataHallFittings,tunnelFx.root,cutFx.root,globe,seaLabel]);
   const hasLight=o=>{let l=false;o.traverse(c=>{if(c.isLight) l=true;});return l;};
   const unhide=()=>{
     const shown=[];
