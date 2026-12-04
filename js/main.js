@@ -1544,14 +1544,14 @@ function renderHUD(){
   }
   const stop=ui.stops[current],isModel=current===MODEL;
   const b=!isModel&&beat>=0?stop.beats[beat]:null;
-  const nextName=i=>`${ui.nextStep}: ${ui.stops[i].name} →`;
+  const nextName=i=>`${ui.nextStep}: ${ui.stops[i].name}`;
   let title,body,ticks="",labelTxt,shortLabel;
   const g=stepping&&gates[0],open=busy&&!waiting&&clock>=openAt,more=open&&pendingLine();
-  if(g) labelTxt=g.label||ui.cont;
+  if(g){shortLabel=g.label;labelTxt=shortLabel||ui.cont;}
   else if(more&&current===HOME&&replayed) labelTxt=ui.cont;
-  else if(isModel) labelTxt=sub<4?`${ui.nextStep}: ${ui.subs[sub+1].name} →`:nextName(HOME);
+  else if(isModel) labelTxt=sub<4?`${ui.nextStep}: ${ui.subs[sub+1].name}`:nextName(HOME);
   else if(!done&&!stepping){labelTxt=stop.action;shortLabel=labelTxt;}
-  else if(current===HOME){labelTxt=replayed?ui.restart:ui.replay;shortLabel="↻";}
+  else if(current===HOME){labelTxt=replayed?ui.restart:ui.replay;shortLabel=labelTxt;}
   else labelTxt=nextName(current+1);
   if(isModel){
     title=ui.subs[sub].title;body=itemHTML(subNote||ui.subs[sub].say,subNote?"note":"");
