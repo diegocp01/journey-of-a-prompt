@@ -1316,6 +1316,9 @@ const actions=[
     const track=p=>{
       homeMessagePath.getPointAt(.08+.92*p,hero.position);
       camBase.copy(hero.position).add(V(-4.8,3.4,5.6));lookGoal.copy(hero.position);
+      const arrival=smooth(.88,1,p);
+      lookGoal.x+=(providerX-lookGoal.x)*arrival;
+      lookGoal.z+=(providerZ-lookGoal.z)*arrival;
     };
     at(3.5,()=>flash(()=>{track(0);lookCur.copy(lookGoal);}));
     tween(3.5,3.7,track,ease);
