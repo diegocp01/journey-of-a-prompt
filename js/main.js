@@ -1164,9 +1164,10 @@ function setSub(k){
    ===================================================================== */
 const camBase=V(1.16,.9,.035),lookGoal=V(1.5,.845,0),lookCur=lookGoal.clone(),lookEff=V(0,0,0);
 const GPU_POSE={hero:[339.74,1.52,3.32],cam:[339.25,1.5,2.15],look:[GX,1.3,3.6]};
+const sealedAtPhone=[1.42,1.03,0];
 const POSE=[
   {hero:[1.47,.99,0],cam:[1.19,1.02,.008],look:[1.5,.955,.008]},
-  {hero:[7.4,4.5,.9],cam:[3.6,2.9,1.6],look:[22,10,-3.5]},
+  {hero:sealedAtPhone,cam:[1.1,1.02,.008],look:[1.5,.955,.068]},
   {hero:[118,3.5,0],cam:[111,6.2,3.4],look:[140,-1,0]},
   {hero:[306.5,1.8,0],cam:[302.6,2.5,1.3],look:[312,2.6,0]},
   null,
@@ -1289,15 +1290,14 @@ const actions=[
     for(let k=1;k<=6;k++) at(6.2+k*.05,()=>{stage.lock=k/6;stage.seed++;stageTex.redraw();});
     tween(9.4,.55,p=>{stageScale=1-p;},ease);
     at(9.7,()=>{stageGoal=0;lockGoal=1;showHero(1,.6);});
-    travel({delay:9.4,env:[[1.42,1.03,0]],cam:[[1.1,1.06,.03]],look:[1.42,1.03,0],dur:1.4});
+    travel({delay:9.4,env:[sealedAtPhone],cam:[[1.1,1.06,.03]],look:sealedAtPhone,dur:1.4});
     return 10.95;
   },
   ()=>{ /* The home route: phone to Wi-Fi router, then fiber to the provider. */
-    cellularView=false;frameHomeWifi();
+    cellularView=false;placeAt(1);
     const start=hero.position.clone(),router=writingDesk.router.localToWorld(V(0,.052,0));
     const view=camBase.clone(),aim=lookGoal.clone(),closeup=router.clone().add(V(-.32,.15,.08));
     const wire=writingDesk.router.localToWorld(V(-.03,.022,-.09));
-    heroVis=0;
     tween(0,.24,p=>{waveOn=p;});
     for(let n=0;n<7;n++) at(n*.25,()=>emitWave(hero.position,.047,.53));
     tween(0,2.0,p=>{
@@ -1305,7 +1305,6 @@ const actions=[
       camBase.lerpVectors(view,closeup,p);lookGoal.lerpVectors(aim,router,p);
     },ease);
     tween(2,.35,p=>{waveOn=1-p;});
-    at(2.1,()=>{showHero(1,.25);});
     tween(2.45,.85,p=>hero.position.lerpVectors(router,wire,p),ease);
     // Cut outside the wall and follow the same service line along the street.
     const track=p=>{
@@ -1397,14 +1396,6 @@ const actions=[
   }
 ];
 
-function frameHomeWifi(){
-  placeAt(0);
-  camBase.x-=.09;lookGoal.z+=.06;lookCur.copy(lookGoal);
-}
-function departPhone(){
-  frameHomeWifi();
-  busy=false;renderHUD();
-}
 function go(i,cut){
   if(i<0||i>HOME) return;
   introOn=false;
@@ -1416,7 +1407,7 @@ function go(i,cut){
   hideGlobe();resetStop(i);
   if(i===1){
     if(!cinematic){resetStop(0);phoneState.mode="sent";redrawPhone();}
-    departPhone();return;
+    placeAt(1);busy=false;renderHUD();return;
   }
   if(!cinematic){
     if(i===MODEL){lockGoal=lockOn=0;setSub(0);return;}
@@ -1720,7 +1711,7 @@ function step(dt,draw){
     if(cellular!==cellularView){
       cellularView=cellular;
       if(cellular){camBase.set(33.2,26.7,-2.3);lookGoal.set(42,28.4,-8);lookCur.copy(lookGoal);}
-      else frameHomeWifi();
+      else placeAt(1);
       renderHUD();
     }
   }
@@ -1768,7 +1759,7 @@ function step(dt,draw){
   lookEff.copy(lookGoal);
   /* on a tall phone screen, step back from the phone in your hand and frame it higher, clear of the buttons */
   const roomPort=camera.aspect<1&&camBase.x<1.4&&camBase.x>-100&&camBase.y<1.2;
-  if(camera.aspect<1&&heroVis>.5&&current!==MODEL&&!roomPort) lookEff.lerp(hero.position,.45);
+  if(camera.aspect<1&&heroVis>.5&&current!==MODEL&&!roomPort&&!cellularView) lookEff.lerp(hero.position,.45);
   if(roomPort) lookEff.y-=.045;
   lookCur.lerp(lookEff,1-Math.exp(-dt*10));
   mouse.sx+=(mouse.x-mouse.sx)*(1-Math.exp(-dt*4));mouse.sy+=(mouse.y-mouse.sy)*(1-Math.exp(-dt*4));
