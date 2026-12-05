@@ -738,9 +738,14 @@ const hero=new THREE.Group(),heroIn=new THREE.Group();hero.add(heroIn);scene.add
 const PAPER_DAY=new THREE.Color(0xb9b09c),PAPER_DARK=new THREE.Color(0xfbf3df);
 let heroS=.7,heroVis=0,heroScaleOverride=null,lockOn=0,lockGoal=0,lightOn=0,lightGoal=0,heroDark=0,heroPaper,heroFlap,heroGlow,envelopeHinge;
 const lockG=new THREE.Group();
+let mapEnvelopeRim;
 {
   const {body,paper,flap,hinge}=makeEnvelope(heroIn,lockG);
   heroPaper=paper;heroFlap=flap;envelopeHinge=hinge;
+  // A narrow map-symbol rim keeps the paper legible against white cloud cover.
+  mapEnvelopeRim=new THREE.Mesh(body.geometry,new THREE.MeshBasicMaterial({color:0x182a41,toneMapped:false}));
+  mapEnvelopeRim.scale.set(1.11,1.15,1);mapEnvelopeRim.position.z=-.01;
+  mapEnvelopeRim.visible=false;heroIn.add(mapEnvelopeRim);
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffc04a,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.7}));
   glow.scale.set(.3,.3,1);glow.material.opacity=0;glow.position.z=-.02;heroIn.add(glow);heroGlow=glow;
   tap(body,()=>current!==MODEL&&!done&&!busy,()=>mainAction());
@@ -829,30 +834,34 @@ let globeOn=false,webOn=false,gAng=0,webP=0;
 const globeLabels=[],routePins=[],gTmp=V(0,0,0),gRight=V(1,0,0),gUp=V(0,1,0);
 const HOME_LL=[28.4,-81.5],FAR_LL=[40.71,-74.01],GDIR=ll(35.2,-73.8,1);
 const floridaDirection=ll(...HOME_LL,1);
-let regionZoom=1;
+let regionZoom=1,routeProgress=0,matchWeight=0;
+const flightMatch=V(0,0,0),flightPoint=V(0,0,0),flightView=V(0,0,0);
 const routeCurve=new THREE.CatmullRomCurve3(arcPts(HOME_LL,FAR_LL,64,.085)),ROUTE_SEG=120;
 // Draw the traveling light inside the route itself. Its footprint follows the
 // curve and shares the route's depth at every camera angle.
 const routeMaterial=new THREE.ShaderMaterial({
   uniforms:{head:{value:0},gold:{value:new THREE.Color(0xffbd48)},glint:{value:new THREE.Color(0xfff0c4)}},
   vertexShader:`
-    varying float along;
+    varying float along, facing;
     void main(){
+      facing=abs(dot(normalize(normalMatrix*normal),normalize(-(modelViewMatrix*vec4(position,1.)).xyz)));
       along=uv.x;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
   fragmentShader:`
-    varying float along;
+    varying float along, facing;
     uniform float head;
     uniform vec3 gold,glint;
     void main(){
       float light=1.-smoothstep(0.,.10,abs(along-head));
-      gl_FragColor=vec4(mix(gold,glint,light)*1.6,1.);
+      float tick=1.-smoothstep(.04,.13,abs(fract(along*12.+.5)-.5));
+      vec3 trail=mix(gold,glint,max(light,tick*.75));
+      gl_FragColor=vec4(mix(vec3(.025,.052,.082),trail*1.4,smoothstep(.24,.75,facing)),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
 });
-const routeTube=new THREE.Mesh(new THREE.TubeGeometry(routeCurve,ROUTE_SEG,.05,6),routeMaterial);
+const routeTube=new THREE.Mesh(new THREE.TubeGeometry(routeCurve,ROUTE_SEG,.022,6),routeMaterial);
 let web,spaceStars;
 function endpointMarker(color){
   const icon=canvasTex(80,80,g=>{
@@ -868,6 +877,7 @@ function endpointMarker(color){
   return marker;
 }
 function setRoute(progress){
+  routeProgress=progress;
   routeTube.geometry.setDrawRange(0,Math.floor(ROUTE_SEG*progress)*36);
   // Let the leading highlight settle into the destination when the trip arrives.
   routeMaterial.uniforms.head.value=progress+.1*smooth(.9,1,progress);
@@ -879,7 +889,7 @@ function setWeb(p){webP=p;web.geometry.instanceCount=Math.floor(web.userData.n*p
   [[HOME_LL,"you"],[FAR_LL,"dcs"]].forEach(([p,key],i)=>{
     // Dark rims keep both endpoints legible over bright cloud and land.
     const dot=endpointMarker(i ? "#ffb84f" : "#53cfff");
-    dot.position.copy(ll(p[0],p[1],GR*1.035));
+    dot.position.copy(ll(p[0],p[1],GR*1.012));
     globe.add(dot);routePins.push(dot);
     const sp=textSprite(ui.labels[key],1.15,{plain:true});sp.material.fog=false;sp.material.depthTest=false;sp.renderOrder=5;sp.userData.anchor=ll(p[0],p[1],GR*1.03);sp.userData.nat=sp.scale.clone();
     const set0=sp.userData.set;sp.userData.set=t=>{set0(t);sp.userData.nat=sp.scale.clone();};
@@ -924,11 +934,44 @@ function setWeb(p){webP=p;web.geometry.instanceCount=Math.floor(web.userData.n*p
 }
 /* cut to the planet ("route" draws the trip, "web" adds every cable) and back to the world */
 function showGlobe(mode){
+  matchWeight=0;
   regionZoom=1;globeOn=true;webOn=mode==="web";gAng=0;web.visible=webOn;
   if(webOn){setRoute(1);setWeb(0);tween(.3,2.4,p=>setWeb(p));}
-  else{setRoute(0);tween(.5,1.8,p=>setRoute(p),ease);}
+  else if(mode==="flight") setRoute(0);
+  else if(reducedMotion.matches) setRoute(1);
+  else{setRoute(0);tween(0,2.7,setRoute,ease);}
 }
-function hideGlobe(){globeOn=false;webOn=false;}
+function hideGlobe(){globeOn=false;webOn=false;matchWeight=0;}
+
+// Stay behind the packet leaving the provider, then match its framing on the Earth model.
+function flyOntoGlobe(){
+  const start=hero.position.clone(),offset=camBase.clone().sub(start),initialAim=lookCur.clone().sub(start);
+  const street=new THREE.CatmullRomCurve3([
+    start,V(65,.83,-1.82),V(70,.85,-1.45),V(77,.86,-2.7),V(85,.86,-3.6)
+  ],false,"centripetal");
+  const chase=V(0,0,0),ahead=V(0,0,0);
+  tween(0,2.55,p=>{
+    street.getPointAt(p,hero.position);
+    street.getPointAt(Math.min(1,p+.045),ahead);
+    const pull=smooth(.38,1,p);
+    chase.set(-3.6+1.3*pull,1.1+8.4*pull,1.4+1.9*pull);
+    camBase.copy(hero.position).add(chase.lerp(offset,1-smooth(0,.33,p)));
+    lookGoal.copy(hero.position).add(initialAim).lerp(ahead,smooth(0,.28,p));
+    lookCur.copy(lookGoal);
+  });
+  at(2.55,()=>{
+    camera.updateMatrixWorld();
+    const view=camera.worldToLocal(flightView.copy(hero.position)),depth=Math.max(.1,-view.z);
+    flightMatch.set(view.x/depth,view.y/depth,hero.scale.x/depth);
+    dissolveView();showGlobe("flight");regionZoom=0;matchWeight=1;
+  });
+  tween(2.55,3.8,p=>{
+    matchWeight=1-smooth(0,.22,p);
+    regionZoom=smooth(0,.87,p);
+    setRoute(1-(1-p)*(1-p));
+  });
+  at(6.35,()=>{busy=false;renderHUD();});
+}
 
 /* =====================================================================
    CENTER STAGE: when the subject is the data itself, the world dims and the data fills the screen
@@ -1450,11 +1493,7 @@ function go(i,cut){
     placeAt(1);busy=false;renderHUD();return;
   }
   if(i===2 && cinematic && !reducedMotion.matches){
-    const start=camBase.clone(),above=hero.position.clone().add(V(-9,42,12));
-    tween(0,.95,p=>camBase.lerpVectors(start,above,p),ease);
-    at(.95,()=>{dissolveView();showGlobe("route");regionZoom=0;});
-    tween(.95,1.25,p=>{regionZoom=p;},ease);
-    at(2.2,()=>{busy=false;renderHUD();});
+    flyOntoGlobe();
     return;
   }
   if(i===3){
@@ -1798,12 +1837,13 @@ function step(dt,draw){
   lightGoal=hero.position.x>46&&hero.position.x<296?1:0;
   lightOn+=(lightGoal-lightOn)*(1-Math.exp(-dt*5));
   /* in daylight it is a plain paper envelope; it only glows where the scene is dark */
+  const onRoute=globeOn&&!webOn&&current===2;
   const hz=zoneOf(hero.position);
   heroDark+=((hz==="out"||hz==="room"?0:1)-heroDark)*(1-Math.exp(-dt*4));
   /* in dark places the paper is only lit enough to be seen; it shines like a light only inside the cables */
   const shine=heroDark*lightOn*(hz==="sea"?.40:1);
   heroPaper.color.lerpColors(PAPER_DAY,PAPER_DARK,heroDark);
-  heroPaper.emissiveIntensity=.48*heroDark+.5*shine;heroFlap.emissiveIntensity=.42+.63*heroDark+1.15*shine;heroGlow.material.opacity=.04*heroDark+.46*shine;
+  heroPaper.emissiveIntensity=.48*heroDark+.5*shine;heroFlap.color.setHex(onRoute?0x704720:0xda9a41);heroFlap.emissiveIntensity=onRoute?.04:.42+.63*heroDark+1.15*shine;heroGlow.material.opacity=.04*heroDark+.46*shine;
   const paperScale=(1-.3*shine)*(1-.12*contact);
   heroIn.scale.setScalar(paperScale);
   heroIn.rotation.set(-.72*contact,0,Math.sin(amb*1.3)*.06*(1-contact));
@@ -1829,16 +1869,30 @@ function step(dt,draw){
   const a=Math.min(.6,Math.max(.012,camBase.distanceTo(lookCur)*.035));
   camera.translateX(mouse.sx*a);camera.translateY(-mouse.sy*a*.6);camera.lookAt(lookCur);
   hero.quaternion.copy(camera.quaternion);
+  trail.visible=!onRoute;mapEnvelopeRim.visible=onRoute;
   globe.visible=globeOn&&stageOn<.6;
   if(globeOn){
     if(webOn) gAng+=dt*.045;
     const overview=camera.aspect<1?(webOn?45:26):(webOn?34:22);
     const gDist=GR+1.2*Math.pow((overview-GR)/1.2,regionZoom),gf=gDist/34;
-    tmpV.lerpVectors(floridaDirection,GDIR,regionZoom).normalize().applyAxisAngle(UP,gAng+Math.sin(amb*.22)*.03);
+    routeCurve.getPointAt(routeProgress,flightPoint);
+    tmpV.copy(webOn?floridaDirection:flightPoint).normalize().lerp(GDIR,regionZoom).normalize()
+      .applyAxisAngle(UP,gAng+Math.sin(amb*.22)*.03*regionZoom);
     camera.position.copy(GC).addScaledVector(tmpV,gDist);camera.lookAt(GC);camera.updateMatrixWorld();
     const reveal=smooth(.28,.86,regionZoom);
     routePins.forEach(pin=>pin.scale.setScalar(.42*reveal));
-    routeTube.visible=reveal>.4;
+    routeTube.visible=true;
+    if(onRoute){
+      // Project the same envelope at a readable size as the trip changes scale.
+      hero.position.copy(flightPoint).add(GC);
+      camera.worldToLocal(flightView.copy(hero.position));
+      const depth=-flightView.z,size=depth*THREE.MathUtils.lerp(.37,flightMatch.z,matchWeight);
+      flightView.x=THREE.MathUtils.lerp(flightView.x,flightMatch.x*depth,matchWeight);
+      flightView.y=THREE.MathUtils.lerp(flightView.y+.065*size,flightMatch.y*depth,matchWeight);
+      camera.localToWorld(hero.position.copy(flightView));
+      hero.scale.setScalar(size);hero.quaternion.copy(camera.quaternion);
+      heroIn.rotation.z=0;heroIn.position.y=0;
+    }
     gRight.setFromMatrixColumn(camera.matrixWorld,0);
     gUp.setFromMatrixColumn(camera.matrixWorld,1);
     globeLabels.forEach(sp=>{
