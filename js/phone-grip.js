@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {phoneLayout} from './phone-screen.js';
+import {phoneLayout, phoneMapFragment} from './phone-screen.js';
 
 // Coordinates in the original photograph. Keep the hand in these coordinates
 // and slide the handset until Send meets the distal thumb pad.
@@ -160,7 +160,7 @@ export function createPhotoGrip(parent, drawPhone, {onReady, onError}) {
         eyeSlope = vec2(dot(eye,normalize(modelMatrix[0].xyz)),dot(eye,normalize(modelMatrix[1].xyz)))/dist;`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
       '#include <common>\nuniform sampler2D treeReflection; varying vec2 eyeSlope;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
+      .replace('#include <map_fragment>', `${phoneMapFragment}
         vec2 reflectionUV = vMapUv - clamp(eyeSlope,vec2(-.65),vec2(.65))*vec2(.15,.073);
         float b = texture2D(treeReflection,reflectionUV).r;
         // Coated glass reflects little light face-on and more at a grazing angle.
