@@ -165,10 +165,11 @@ export function createCableCutaway(scene, glow) {
     peb.castShadow = peb.receiveShadow = true; root.add(peb);
   }
 
-  /* ---------- the cable's outside: dark ribbed plastic, lying on the sand and rising to the cut ---------- */
+  /* ---------- the cable's outside: red ribbed plastic, lying on the sand and rising to the cut ---------- */
   const RJ = 0.5;
+  const jacketColor = 0xd52725;
   const jacketMat = new THREE.MeshPhysicalMaterial({
-    color: 0x101a33, roughness: 0.42, metalness: 0.05, clearcoat: 0.55, clearcoatRoughness: 0.32,
+    color: jacketColor, roughness: 0.42, metalness: 0.05, clearcoat: 0.55, clearcoatRoughness: 0.32,
     normalMap: ribNormal(1), normalScale: new THREE.Vector2(0.55, 0.55), envMapIntensity: 0.9,
   });
   addCaustics(jacketMat, { scale: 0.62, strength: 0.6 });
@@ -186,9 +187,9 @@ export function createCableCutaway(scene, glow) {
   const layerMat = (o) => new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, envMapIntensity: 1, ...o });
   const parts = [];
   const add = (mesh, out, start) => { const g = new THREE.Group(); g.add(mesh); g.position.y = H; root.add(g); parts.push({ g, out, start }); mesh.castShadow = true; return g; };
-  /* the cut face of the jacket: a bright blue ring of coloured plastic */
+  /* the cut face of the jacket: the same red polymer exposed at the cut */
   {
-    const face = new THREE.Mesh(new THREE.RingGeometry(0.455, RJ, 72, 1), layerMat({ color: 0x1638d8, roughness: 0.35, clearcoat: 0.6 }));
+    const face = new THREE.Mesh(new THREE.RingGeometry(0.455, RJ, 72, 1), layerMat({ color: jacketColor, roughness: 0.35, clearcoat: 0.6 }));
     face.rotation.y = Math.PI / 2; face.position.set(0.001, H, 0); root.add(face);
   }
   /* armour: galvanised steel wires bedded in blue tar, flush with the jacket */
