@@ -1,6 +1,7 @@
 import {updateScans} from './scan-lod.js';
 import * as THREE from 'three';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
@@ -78,7 +79,7 @@ function gate(delay,fn,label){gates.push({t:clock+delay-.001,fn,label});gates.so
 function release(){if(!waiting) return;waiting=false;const g=gates.shift();if(g.fn) g.fn();renderHUD();}
 function at(delay,fn){tasks.push({start:clock+delay,dur:0,fn});}
 function tween(delay,dur,fn,easing){tasks.push({start:clock+delay,dur,fn,easing});}
-function clearTasks(){landingPose=null;writingDesk?.routerSignal.setActivity(0,0);mapFade.getAnimations().forEach(a=>a.cancel());cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];liveTimer=null;gates=[];waiting=false;stepping=false;realSpeed=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;softs=[];readUntil=0;openAt=Infinity;setLegend(false);}
+function clearTasks(){clearFiberZoom();landingPose=null;writingDesk?.routerSignal.setActivity(0,0);mapFade.getAnimations().forEach(a=>a.cancel());cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];liveTimer=null;gates=[];waiting=false;stepping=false;realSpeed=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;softs=[];readUntil=0;openAt=Infinity;setLegend(false);}
 /* the small "hair next to a glass thread" panel above the bottom bar */
 function setLegend(on){$("sizeLegend").classList.toggle("on",on);}
 function runTasks(){
@@ -284,7 +285,7 @@ const GLOW=glowTex();
 const introFx=createIntro(scene,GLOW,ui);
 let introOn=true;
 /* the sea-floor cable cut open to show its layers (see cable-cutaway.js) */
-const cutFx=createCableCutaway(scene,GLOW);
+const cutFx=createCableCutaway(scene,GLOW,texture=>renderer.initTexture(texture));
 let dayK=1;
 const tappables=[],placed={};
 function tap(obj,can,fn){obj.traverse(o=>{if(o.isMesh){o.userData.can=can;o.userData.tap=fn;tappables.push(o);}});}
@@ -1475,7 +1476,7 @@ const actions=[
   },
   ()=>{ /* Reveal the cable layers, then follow the envelope along the sea floor. */
     const tmp=V(0,0,0);
-    hideGlobe();heroVis=0;setLegend(true);
+    hideGlobe();heroVis=0;setLegend(!fiberZoom);
     let coastCamera;
     const rideTo=p=>{
       coastCamera.getPointAt(p,camBase);
@@ -1490,8 +1491,11 @@ const actions=[
     const C=(k,i)=>CUT_AT.clone().add(CUT_SHOTS[k][i]);
     const shot=(from,to,delay,dur)=>{const a0=C(from,0),a1=C(to,0),b0=C(from,1),b1=C(to,1);tween(delay,dur,p=>{camBase.lerpVectors(a0,a1,p);lookGoal.lerpVectors(b0,b1,p);},ease);};
     cutFx.reset();
-    camBase.copy(C("face",0)).addScaledVector(V(1,.2,.9),.6);lookGoal.copy(C("face",1));lookCur.copy(lookGoal);
-    tween(0,.9,p=>{camBase.copy(C("face",0)).addScaledVector(V(1,.2,.9),.6*(1-p));},ease);
+    const face=C("face",0),focus=C("face",1);
+    const approach=fiberZoom?cutawayApproach:V(0,0,0);
+    lookGoal.copy(focus);lookCur.copy(focus);
+    camBase.copy(face).add(approach);
+    tween(0,.8,p=>camBase.copy(face).addScaledVector(approach,(1-p)*(1-p)));
     tween(.7,1.7,p=>{cutFx.state.peel=p;},ease);
     shot("face","layers",.8,1.4);
     shot("layers","core",2.3,1.1);
@@ -1588,16 +1592,63 @@ function go(i,cut){
     return;
   }
 }
+// Magnify a point along the route. At the change of scale, carry the
+// outgoing map's motion through the reveal of the live cable close-up.
+const cutawayApproach=CUT_SHOTS.face[0].clone().sub(CUT_SHOTS.face[1]).multiplyScalar(1.25);
+let fiberZoom=null;
+const mapZoom=new FullScreenQuad(new THREE.ShaderMaterial({
+  transparent:true,depthTest:false,depthWrite:false,
+  uniforms:{image:{value:null},progress:{value:0},viewport:{value:new THREE.Vector2(1,1)},centerY:{value:.5}},
+  vertexShader:`
+    varying vec2 coord;
+    void main(){ coord=uv; gl_Position=vec4(position.xy,0.,1.); }`,
+  fragmentShader:`
+    uniform sampler2D image;
+    uniform float progress, centerY;
+    uniform vec2 viewport;
+    varying vec2 coord;
+    void main(){
+      vec2 center=vec2(.5,centerY);
+      vec2 delta=coord-center;
+      vec2 uv=center+delta/(1.+.85*progress);
+      float distanceFromRoute=length(delta*viewport)/max(viewport.x,viewport.y);
+      float radius=.95*smoothstep(0.,1.,progress);
+      float alpha=smoothstep(radius-.18,radius,distanceFromRoute);
+      gl_FragColor=vec4(texture2D(image,uv).rgb,alpha);
+    }`
+}));
+function clearFiberZoom(){
+  if(!fiberZoom) return;
+  fiberZoom=null;
+  const image=mapZoom.material.uniforms.image;
+  image.value?.dispose();
+  image.value=null;
+}
 function descendToFiber(){
-  busy=true;openAt=Infinity;renderHUD();
-  tween(0,.95,p=>{regionZoom=1-p;},ease);
-  const ridge=V(113,29,10),shore=V(128,.68,1.45),landing=V(129,.07,0);
-  at(.95,()=>{
-    dissolveView();hideGlobe();
-    camBase.copy(ridge);lookGoal.copy(landing);lookCur.copy(landing);heroVis=0;
+  clearTasks();
+  busy=true;renderHUD();
+  const start=routeProgress;
+  fiberZoom={direction:routeCurve.getPointAt(.5).normalize(),progress:0};
+  tween(0,.9,t=>{
+    const p=t*t*(2-t);
+    fiberZoom.progress=p;
+    regionZoom=1-.46*p;
+    setRoute(THREE.MathUtils.lerp(start,1,smooth(0,.65,p)));
   });
-  tween(.95,1.1,p=>camBase.lerpVectors(ridge,shore,p),ease);
-  at(2.05,()=>{dissolveView();runAction();});
+}
+function revealFiber(){
+  // Copy the already-rendered frame on the GPU without a canvas readback.
+  const u=mapZoom.material.uniforms;
+  const texture=new THREE.FramebufferTexture(canvas.width,canvas.height);
+  texture.minFilter=texture.magFilter=THREE.LinearFilter;
+  renderer.copyFramebufferToTexture(texture);
+  u.image.value=texture;
+  u.centerY.value=.5-VOFF();
+  u.viewport.value.set(canvas.width,canvas.height);
+  u.progress.value=0;
+  runAction();
+  tween(0,.68,p=>{u.progress.value=p;});
+  at(.68,()=>{clearFiberZoom();setLegend(true);});
 }
 function runAction(){
   busy=true;stepping=true;beat=0;item=0;boost=1;
@@ -1832,7 +1883,7 @@ function showsNarratedSubject(cue,zone){
     case "wireless": return zone==="room" && stageOn<.15;
     case "radio": return (zone==="room" && waveCore.visible) || (zone==="out" && heroVis>.5);
     case "route": return globe.visible && !webOn && globeLabels.every(label=>label.visible);
-    case "fiber": return cutFx.root.visible;
+    case "fiber": return cutFx.root.visible && !fiberZoom;
     case "seafloor": return zone==="sea" && heroVis>.5;
     case "data-center": return !globe.visible && (zone==="sea" || (zone==="out" && campus.visible) || zone==="dc");
     case "security": return zone==="dc" && secState==="checking";
@@ -1964,6 +2015,7 @@ function step(dt,draw){
     routeCurve.getPointAt(routeProgress,flightPoint);
     tmpV.copy(webOn?floridaDirection:flightPoint).normalize().lerp(GDIR,regionZoom).normalize()
       .applyAxisAngle(UP,gAng+Math.sin(amb*.22)*.03*regionZoom);
+    if(fiberZoom) tmpV.lerp(fiberZoom.direction,smooth(0,.92,fiberZoom.progress)).normalize();
     camera.position.copy(GC).addScaledVector(tmpV,gDist);camera.lookAt(GC);camera.updateMatrixWorld();
     const reveal=smooth(.28,.86,regionZoom);
     routePins.forEach(pin=>pin.scale.setScalar(.42*reveal));
@@ -1976,7 +2028,7 @@ function step(dt,draw){
       flightView.x=THREE.MathUtils.lerp(flightView.x,flightMatch.x*depth,matchWeight);
       flightView.y=THREE.MathUtils.lerp(flightView.y+.065*size,flightMatch.y*depth,matchWeight);
       camera.localToWorld(hero.position.copy(flightView));
-      hero.scale.setScalar(size);hero.quaternion.copy(camera.quaternion);
+      hero.scale.setScalar(size*(fiberZoom?1-smooth(.06,.48,fiberZoom.progress):1));hero.quaternion.copy(camera.quaternion);
       heroIn.rotation.z=0;heroIn.position.y=0;
     }
     gRight.setFromMatrixColumn(camera.matrixWorld,0);
@@ -1988,6 +2040,7 @@ function step(dt,draw){
         sp.scale.multiplyScalar(.75);
         sp.position.addScaledVector(gUp,-sp.scale.y*.6-.2);
       }else sp.position.addScaledVector(gRight,sp.scale.x/2+.3*gf);
+      sp.material.opacity=fiberZoom?smooth(.85,.98,regionZoom):1;
       sp.visible=!webOn&&regionZoom>.85&&gTmp.copy(sp.userData.anchor).normalize().dot(tmpV)>.3;
     });
   }
@@ -2058,9 +2111,17 @@ function step(dt,draw){
     r.m.scale.setScalar(.3+(r.max-.3)*r.life);r.m.material.opacity=(1-r.life)*.75;
   });
 
-  if(!draw) return;
+  const revealCable=globeOn && fiberZoom?.progress===1;
+  if(!draw && !revealCable) return;
   if(world.visible) updateScans(camera,renderer.domElement.height,zn==="room");
   composer.render();
+  if(revealCable) revealFiber();
+  else if(fiberZoom && !globeOn){
+    const autoClear=renderer.autoClear;
+    renderer.autoClear=false;
+    mapZoom.render(renderer);
+    renderer.autoClear=autoClear;
+  }
   if(current===MODEL && sub===0 && !$("chipLesson").hidden) layoutTokenControls(tok,camera);
   const cue=narration.pendingCue;
   if(cue && showsNarratedSubject(cue,zn)) narration.pictureDrawn();
@@ -2075,7 +2136,6 @@ const seaTick=seaDetail(H),modelTick=modelDetail(H);
 applyLanguage();
 placeAt(0);
 showIntro();
-frame();
 /* While the opening screen is up, quietly prepare every place the tour visits (its shaders, shadows and pictures),
    so no screen change freezes on a black or half-drawn picture. Each view is drawn once, tiny and off screen.
    It repeats a few times while models finish loading; later rounds cost almost nothing. */
@@ -2083,7 +2143,7 @@ frame();
   const warmRT=new THREE.WebGLRenderTarget(64,64),look=V(0,0,0);
   const P=p=>[p.cam,p.look];
   const VIEWS=[
-    [CUT_AT.clone().add(CUT_SHOTS.face[0]).toArray(),CUT_AT.clone().add(CUT_SHOTS.face[1]).toArray()], /* the cut cable */
+    [CUT_AT.clone().add(CUT_SHOTS.face[0]).add(cutawayApproach).toArray(),CUT_AT.clone().add(CUT_SHOTS.face[1]).toArray()], /* the cut cable */
     P(POSE[0]),P(POSE[HOME]),[[1.3,1.5,.1],[2.7,1.7,0]],                    /* the phone, the room */
     [[1.54,.95,.36],[1.87,.8,.34]],[[33.2,26.7,-2.3],[42,28.4,-8]],[[57.2,3.7,2.2],[62,.31,-3.4]], /* desk router, cellular alternative, provider */
     P(POSE[2]),[[140,-3.4,2.6],[160,-10.7,0]],[[190,-11.6,3.4],[193,-13.4,0]],[[252,2.6,3],[262,1,0]], /* the shore, the sea floor */
@@ -2098,7 +2158,7 @@ frame();
     zoneVis(zn);updateWater(amb,camera);
     globe.visible=camera.position.x>1900;
     extras().forEach(o=>{o.userData.warmWas??=o.visible;o.visible=zn==="model"||o.userData.warmWas;});
-    sun.target.position.copy(look);sun.position.copy(look).addScaledVector(SUN_DIR,140);sun.target.updateMatrixWorld();
+    sun.target.position.copy(look);sun.position.copy(look).addScaledVector(zn==="cut"?CUT_SUN:SUN_DIR,140);sun.target.updateMatrixWorld();
   };
   /* the frame loop puts everything else back on the next frame; these few are not touched by it */
   const restore=()=>{extras().forEach(o=>{if(o.userData.warmWas===undefined) return;o.visible=o.userData.warmWas;delete o.userData.warmWas;});globe.visible=false;camera.position.copy(camBase);};
@@ -2161,6 +2221,22 @@ frame();
       next();
     })).finally(()=>{busyWarm=false;if(introOn&&runs<8) setTimeout(warm,3000);});
   };
+  // The cutaway alone uses depth of field. Prepare that pass and its depth
+  // buffer before the first painted frame so the zoom never waits for them.
+  // Shadow variants on the first cable frame use the previous view's light count.
+  zoneVis("space");
+  renderer.setRenderTarget(warmRT);
+  renderer.render(scene,camera);
+  renderer.setRenderTarget(null);
+  view(VIEWS[0]);
+  bokeh.enabled=true;
+  composer.renderToScreen=false;
+  composer.render();
+  composer.renderToScreen=true;
+  mapZoom.render(renderer);
+  bokeh.enabled=false;
+  restore();
   setTimeout(warm,1200);
 }
+frame();
 window.__journey={intro:()=>introOn,showIntro,setThumb:p=>setThumb(p),tap:p=>{tapFx=p;redrawPhone();},HP,hand:()=>hand?.rig()??photoGrip,showGlobe,hideGlobe,renderer,composer,sky:()=>skyInfo,modelInfo,placed,camBase,lookGoal,lookCur,scene,THREE,go,mainAction,setSub,tick:(sec)=>{for(let t=0;t<sec;t+=.04) step(.04,false);step(.04,true);},state:()=>({auto,capDur,item,fin,globeOn,current,sub,done,busy,replayed,beat,waiting,stepping,gates:gates.length,clock,cam:camBase.toArray(),hero:hero.position.toArray()})};
