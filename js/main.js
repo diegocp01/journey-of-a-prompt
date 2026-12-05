@@ -7,6 +7,9 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {BokehPass} from 'three/addons/postprocessing/BokehPass.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {LineSegments2} from 'three/addons/lines/LineSegments2.js';
+import {LineSegmentsGeometry} from 'three/addons/lines/LineSegmentsGeometry.js';
+import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {coastalWater} from './coastal-water.js';
 import {appCopy} from './copy.js';
@@ -873,7 +876,7 @@ function setRoute(progress){
   // Let the leading highlight settle into the destination when the trip arrives.
   routeMaterial.uniforms.head.value=progress+.1*smooth(.9,1,progress);
 }
-function setWeb(p){webP=p;web.geometry.setDrawRange(0,Math.floor(web.userData.n*p)*2);}
+function setWeb(p){webP=p;web.geometry.instanceCount=Math.floor(web.userData.n*p);}
 {
   addEarth(globe,GR);
   routeTube.geometry.setDrawRange(0,0);globe.add(routeTube);
@@ -911,10 +914,11 @@ function setWeb(p){webP=p;web.geometry.setDrawRange(0,Math.floor(web.userData.n*
       for(let i=0;i<pts.length-1;i++)pos.push(...pts[i].toArray(),...pts[i+1].toArray());
     }
   });
-  const wg=new THREE.BufferGeometry();wg.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
-  web=new THREE.LineSegments(wg,new THREE.LineBasicMaterial({color:new THREE.Color(.20,1.35,1.76),transparent:true,opacity:.9,fog:false}));
-  web.userData.n=pos.length/6;wg.setDrawRange(0,0);web.visible=false;globe.add(web);
-  const ports=new THREE.InstancedMesh(new THREE.SphereGeometry(.041,10,8),E(0x73dce4,1.5),Object.keys(H).length);
+  const wg=new LineSegmentsGeometry().setPositions(pos);
+  web=new LineSegments2(wg,new LineMaterial({color:0xff343c,linewidth:2,alphaToCoverage:true,fog:false}));
+  web.name="Submarine cable routes";
+  web.userData.n=wg.instanceCount;setWeb(0);web.visible=false;globe.add(web);
+  const ports=new THREE.InstancedMesh(new THREE.SphereGeometry(.041,10,8),E(0xff7869,1.1),Object.keys(H).length);
   const portPose=new THREE.Matrix4();
   Object.values(H).forEach(([lat,lon],i)=>{portPose.makeTranslation(...ll(lat,lon,GR*1.014).toArray());ports.setMatrixAt(i,portPose);});
   web.add(ports);

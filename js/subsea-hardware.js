@@ -20,7 +20,7 @@ export function armouredCableMaterial() {
       const wear = (1 - groove) * (0.58 + 0.4 * breakUp);
       const tint = 75 + 32 * wear - 24 * groove,
         k = (y * n + x) * 4;
-      pigment.set([tint * 0.94 + wear * 4, tint, tint * 1.01, 255], k);
+      pigment.set([95 + tint * 1.4, tint * .43, tint * .4, 255], k);
       // The broad, rounded wire crown slopes into a much narrower tarred seam.
       const slope = 0.79 * Math.sin(angle) * (0.52 + 0.48 * (0.5 - 0.5 * Math.cos(angle)));
       const length = Math.hypot(1, slope, slope * 0.29);
@@ -45,7 +45,9 @@ export function armouredCableMaterial() {
     map: map(pigment, true),
     normalMap: map(normals, false),
     normalScale: new THREE.Vector2(0.76, 0.76),
-    color: 0xb4c1ba,
+    color: 0xffffff,
+    emissive: 0x470b09,
+    emissiveIntensity: .25,
     roughness: 0.7,
     metalness: 0.26,
     envMapIntensity: 0.44,
