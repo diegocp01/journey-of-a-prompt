@@ -131,6 +131,7 @@ export function buildRouter(parent, brass) {
   part(grille, satin, 0, top - 0.0009);
   part(block(0.112, 0.001, 0.019, 0.0004), rubber, 0, top - 0.0036, -0.025);
 
+  const antennaTip = new THREE.Vector3();
   for (const side of [-1, 1]) {
     const x = side * 0.083,
       z = -0.0285;
@@ -154,6 +155,11 @@ export function buildRouter(parent, brass) {
       36,
     );
     antenna.rotateX(-0.028).rotateZ(0.046 - side * 0.008);
+    if (side === -1) {
+      // The last point in the lathe profile is the center of its top cap.
+      antennaTip.fromBufferAttribute(antenna.attributes.position, antenna.parameters.points.length - 1);
+      antennaTip.add(new THREE.Vector3(x, 0.0505, z));
+    }
     part(antenna, satin, x, 0.0505, z);
   }
   part(block(0.0178, 0.0028, 0.0012, 0.0005), socket, 0, 0.0235, 0.05083);
@@ -230,4 +236,25 @@ export function buildRouter(parent, brass) {
     parent.add(m);
     geometries.forEach((g) => g.dispose());
   }
+  const pulse = new THREE.Mesh(new THREE.SphereGeometry(.0038, 16, 12),
+    new THREE.MeshBasicMaterial({color:0xb2ff8b, toneMapped:false}));
+  pulse.name = 'Ethernet activity';
+  pulse.scale.z = 2.4;
+  const forward = new THREE.Vector3(0,0,1), tangent = new THREE.Vector3();
+  pulse.visible = false;
+  parent.add(pulse);
+  const idle = opal.emissive.clone(), receiving = new THREE.Color(0x91ff70);
+  return {
+    antennaTip,
+    cable: ethernet,
+    setActivity(strength, cableProgress) {
+      opal.emissive.lerpColors(idle, receiving, strength);
+      opal.emissiveIntensity = 3.2 + 2 * strength;
+      pulse.visible = cableProgress > 0 && cableProgress < 1;
+      if (pulse.visible) {
+        ethernet.getPointAt(cableProgress, pulse.position);
+        pulse.quaternion.setFromUnitVectors(forward, ethernet.getTangentAt(cableProgress, tangent));
+      }
+    },
+  };
 }

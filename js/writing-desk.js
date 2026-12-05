@@ -499,7 +499,7 @@ export function createWritingDesk(scene, pmrem) {
   book.add(vase);
   oliveVase(vase);
   const wifi = group('Ceramic white Wi-Fi router', 0.115);
-  buildRouter(wifi, brass);
+  const routerSignal = buildRouter(wifi, brass);
   const notebook = group('Reading glasses', 0.253);
   notebook.rotation.y = -.23;
   readingGlasses(notebook, brass, reflections);
@@ -579,6 +579,7 @@ export function createWritingDesk(scene, pmrem) {
   return {
     woodMap,
     router: wifi,
+    routerSignal,
     updateView(camera, inRoom) {
       desk.visible = camera.position.distanceToSquared(desk.position) < 36 * 36;
       lampLight.visible = windowFill.visible = inRoom;
