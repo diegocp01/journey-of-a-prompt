@@ -78,7 +78,7 @@ function gate(delay,fn,label){gates.push({t:clock+delay-.001,fn,label});gates.so
 function release(){if(!waiting) return;waiting=false;const g=gates.shift();if(g.fn) g.fn();renderHUD();}
 function at(delay,fn){tasks.push({start:clock+delay,dur:0,fn});}
 function tween(delay,dur,fn,easing){tasks.push({start:clock+delay,dur,fn,easing});}
-function clearTasks(){mapFade.getAnimations().forEach(a=>a.cancel());cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];liveTimer=null;gates=[];waiting=false;stepping=false;realSpeed=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;softs=[];readUntil=0;openAt=Infinity;setLegend(false);}
+function clearTasks(){writingDesk?.routerSignal.setActivity(0,0);mapFade.getAnimations().forEach(a=>a.cancel());cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];liveTimer=null;gates=[];waiting=false;stepping=false;realSpeed=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;softs=[];readUntil=0;openAt=Infinity;setLegend(false);}
 /* the small "hair next to a glass thread" panel above the bottom bar */
 function setLegend(on){$("sizeLegend").classList.toggle("on",on);}
 function runTasks(){
@@ -1340,17 +1340,38 @@ const actions=[
   },
   ()=>{ /* The home route: phone to Wi-Fi router, then fiber to the provider. */
     cellularView=false;placeAt(1);
-    const start=hero.position.clone(),router=writingDesk.router.localToWorld(V(0,.052,0));
-    const view=camBase.clone(),aim=lookGoal.clone(),closeup=router.clone().add(V(-.32,.15,.08));
-    const wire=writingDesk.router.localToWorld(V(-.03,.022,-.09));
+    const {router,routerSignal}=writingDesk;
+    const start=hero.position.clone(),view=camBase.clone(),aim=lookGoal.clone();
+    const tip=V(0,0,0),closeup=V(0,0,0),cableAim=V(0,0,0);
+    // The desk scales to the viewport; find where its lead meets the room wall at x=2.
+    let lo=0,hi=1;
+    for(let i=0;i<10;i++){
+      const mid=(lo+hi)/2;
+      routerSignal.cable.getPointAt(mid,cableAim);
+      if(router.localToWorld(cableAim).x<1.995) lo=mid; else hi=mid;
+    }
+    const wallU=lo;
     tween(0,.24,p=>{waveOn=p;});
     for(let n=0;n<7;n++) at(n*.25,()=>emitWave(hero.position,.047,.53));
-    tween(0,2.0,p=>{
-      hero.position.lerpVectors(start,router,p);
-      camBase.lerpVectors(view,closeup,p);lookGoal.lerpVectors(aim,router,p);
+    tween(0,2,p=>{
+      router.localToWorld(tip.copy(routerSignal.antennaTip));
+      router.localToWorld(closeup.set(-.25,.24,.37));
+      hero.position.lerpVectors(start,tip,p);
+      // The paper represents a radio message. Resolve it into the signal at the antenna.
+      heroVis=1-smooth(.63,1,p);
+      camBase.lerpVectors(view,closeup,p);
+      router.localToWorld(cableAim.set(-.04,.085,0));lookGoal.lerpVectors(aim,cableAim,p);
     },ease);
-    tween(2,.35,p=>{waveOn=1-p;});
-    tween(2.45,.85,p=>hero.position.lerpVectors(router,wire,p),ease);
+    tween(2,.25,p=>{waveOn=1-p;});
+    // Sweep around the side to reveal the wired handoff at the rear jack.
+    tween(2,1.45,p=>{
+      const turn=smooth(0,.82,p),progress=smooth(.35,1,p);
+      router.localToWorld(camBase.set(-.25-.10*turn,.24+.04*turn,.37-.395*turn));
+      routerSignal.setActivity(Math.sin(Math.PI*Math.min(1,p/.8)),p<1?progress*wallU:0);
+      routerSignal.cable.getPointAt(progress*wallU,cableAim);
+      lookGoal.set(-.04,.085,0).lerp(cableAim,.76*turn);
+      router.localToWorld(lookGoal);
+    });
     // Cut outside the wall and follow the same service line along the street.
     const track=p=>{
       homeMessagePath.getPointAt(.08+.92*p,hero.position);
@@ -1359,7 +1380,7 @@ const actions=[
       lookGoal.x+=(providerX-lookGoal.x)*arrival;
       lookGoal.z+=(providerZ-lookGoal.z)*arrival;
     };
-    at(3.5,()=>flash(()=>{track(0);lookCur.copy(lookGoal);}));
+    at(3.5,()=>flash(()=>{heroVis=1;track(0);lookCur.copy(lookGoal);}));
     tween(3.5,3.7,track,ease);
     return 9;
   },
