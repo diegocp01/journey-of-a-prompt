@@ -385,7 +385,8 @@ export function createOceanFish(parent, bedHeight, random) {
         `#include <beginnormal_vertex>
         float phase = instanceMatrix[3].x*.63 + instanceMatrix[3].z;
         float hind = clamp((.21-position.x)*.96,0.,1.2);
-        float angle = seaTime*4.0 + phase + position.x*4.4;
+        float beatRate = 3.2 + 1.5 * length(instanceMatrix[0].xyz);
+        float angle = seaTime*beatRate + phase + position.x*4.4;
         float slope = -.41*hind*sin(angle) + .93*hind*hind*cos(angle);
         objectNormal.x -= slope*objectNormal.z;`,
       )
@@ -395,67 +396,46 @@ export function createOceanFish(parent, bedHeight, random) {
         transformed.z += .21*hind*hind*sin(angle);`,
       );
   };
-  const schools = [[], []];
-  // Shallow shoals follow shared headings, with individual spacing and phase.
-  for (const x of [138, 145, 238, 243]) {
-    const phase = random() * TAU;
-    for (let i = 0; i < 11; i++)
-      schools[0].push({
-        x: x + (random() - 0.5) * 3.8,
-        z: -2.8 + (random() - 0.5) * 3.5,
-        clearance: 1 + random() * 1.1,
-        phase: phase + random() * 0.6,
-        pace: 0.25,
-        radius: 1.1 + random() * 0.55,
-        scale: 0.46 + random() * 0.3,
-      });
+  const schools = [[], []], groups = [];
+  // Each group follows a fresh series of waypoints. Joining at their midpoints
+  // gives consecutive curves the same tangent, even as the next turn changes.
+  function addGroup(x, z, deep, count, clearance) {
+    const range = deep ? 2.6 : 5.2;
+    const waypoint = () => new THREE.Vector3(
+      THREE.MathUtils.clamp(x + (random() - .5) * range * 2, 134, 246),
+      clearance + (random() - .5) * (deep ? .4 : .9),
+      z + (random() - .5) * range * 1.5
+    );
+    const last = waypoint(), knot = waypoint(), next = waypoint();
+    const curve = new THREE.QuadraticBezierCurve3(
+      last.lerp(knot,.5), knot, knot.clone().lerp(next,.5)
+    );
+    curve.arcLengthDivisions = 24;
+    const group = { curve, next, waypoint, deep, distance: 0,
+      speed: deep ? .24 : .67, desiredSpeed: deep ? .24 : .67,
+      center: curve.getPoint(0), heading: 0 };
+    groups.push(group);
+    const direction = curve.getTangent(0);
+    group.heading = Math.atan2(direction.z, direction.x);
+    for (let j = 0; j < count; j++) {
+      const along = count === 1 ? 0 : (j % 3 - 1) * 1.15 + random() * .28;
+      const side = count === 1 ? 0 : (Math.floor(j / 3) - (Math.ceil(count/3)-1)/2) * .93 + random() * .25;
+      const vertical = (random() - .5) * .56;
+      const px = group.center.x + Math.cos(group.heading)*along - Math.sin(group.heading)*side;
+      const pz = group.center.z + Math.sin(group.heading)*along + Math.cos(group.heading)*side;
+      const py = Math.min(-.35,bedHeight(px,pz)+group.center.y+vertical);
+      schools[deep ? 1 : 0].push({ group, along, side, vertical,
+        pos:new THREE.Vector3(px,py,pz), yaw:group.heading, pitch:0, bank:0,
+        reaction:1.1+random()*1.6, wander:0, nextWander:random()*3,
+        scale:deep ? .77+random()*.39 : .49+random()*.41 });
+    }
   }
-  // Loose groups in the water column, separated from the solitary foragers below them.
-  for (const [x, z] of [
-    [170, -4.4],
-    [187, -3.2],
-    [198, -2.6],
-    [215, -3.8],
-    [228, 1.7],
-  ]) {
-    const phase = random() * TAU;
-    for (let j = 0; j < 5; j++)
-      schools[0].push({
-        x: x + j * 0.43,
-        z: z + Math.sin(j * 2) * 1.0,
-        clearance: 1.75 + 0.27 * Math.cos(j * 1.7),
-        phase: phase + j * 0.13,
-        heading: 1.19,
-        pace: 0.17,
-        radius: 1.4,
-        scale: j === 0 ? 1.05 : 0.59 + random() * 0.31,
-      });
-  }
-  // Slow bottom dwellers, stationed on alternating shoulders of the cable corridor.
-  for (const [x, z, h, s] of [
-    [152, -2, 1, 0.78],
-    [162, 1.6, 0.62, 0.9],
-    [173, -2.1, 1.12, 1.1],
-    [182, -1.2, 0.95, 0.95],
-    [188, 2.2, 0.74, 0.86],
-    [194, -2.2, 1.38, 1.2],
-    [199, 1.9, 0.95, 1.05],
-    [203, -1.25, 1.47, 1.14],
-    [213, 1.2, 0.88, 0.93],
-    [222, -2.3, 1.12, 1.05],
-    [230, 0.8, 0.75, 0.83],
-  ]) {
-    schools[1].push({
-      x,
-      z,
-      clearance: h,
-      phase: random() * TAU,
-      heading: (random() < 0.5 ? -1 : 1) * 1.3,
-      pace: 0.12 + random() * 0.04,
-      radius: 0.95 + random() * 0.65,
-      scale: s,
-    });
-  }
+  for (const x of [138,145,238,243]) addGroup(x,-2.8,false,11,1.6);
+  for (const [x,z] of [[170,-4.4],[187,-3.2],[198,-2.6],[215,-3.8],[228,1.7]])
+    addGroup(x,z,false,5,2);
+  for (const [x,z] of [[152,-2],[162,1.6],[173,-2.1],[182,-1.2],[188,2.2],[194,-2.2],
+    [199,1.9],[203,-1.25],[213,1.2],[222,-2.3],[230,.8]])
+    addGroup(x,z,true,1,.82+random()*.48);
   const meshes = schools.map((fish, i) => {
     let surface = material;
     if (i === 0) {
@@ -471,36 +451,64 @@ export function createOceanFish(parent, bedHeight, random) {
     parent.add(m);
     return m;
   });
+  const tangent = new THREE.Vector3();
+  let previousTime;
   return (time, cameraX) => {
-    clock.value = time;
+    const dt = previousTime === undefined ? 0 : THREE.MathUtils.clamp(time-previousTime,0,.15);
+    previousTime = clock.value = time;
+    for (const group of groups) {
+      const {curve} = group;
+      group.speed = THREE.MathUtils.damp(group.speed, group.desiredSpeed, 1, dt);
+      group.distance += dt * group.speed;
+      const length = curve.getLength();
+      if (group.distance >= length) {
+        group.distance -= length;
+        curve.v0.copy(curve.v2);
+        curve.v1.copy(group.next);
+        group.next.copy(group.waypoint());
+        curve.v2.lerpVectors(curve.v1,group.next,.5);
+        curve.updateArcLengths();
+        group.desiredSpeed = group.deep ? .16 + random()*.26 : .44 + random()*.69;
+      }
+      const progress = Math.min(1,group.distance/Math.max(.001,curve.getLength()));
+      curve.getPointAt(progress,group.center);
+      curve.getTangentAt(progress,tangent);
+      group.heading = Math.atan2(tangent.z,tangent.x);
+    }
     schools.forEach((fish, i) => {
       let visible = 0;
-      fish.forEach((f) => {
-        if (Math.abs(f.x - cameraX) > 36) return;
-        const a = f.phase + time * f.pace,
-          heading = f.heading || 0,
-          c = Math.cos(heading),
-          s = Math.sin(heading);
-        const u = f.radius * Math.sin(a),
-          w = f.radius * 0.4 * Math.sin(2 * a + 0.4);
-        const x = f.x + c * u - s * w,
-          z = f.z + s * u + c * w;
-        const du = Math.cos(a),
-          dw = 0.8 * Math.cos(2 * a + 0.4);
-        const y = bedHeight(x, z) + f.clearance + 0.091 * Math.sin(a * 1.7 + f.phase);
-        d.position.set(x, y, z);
-        d.rotation.order = 'YXZ';
-        d.rotation.set(
-          0.06 * Math.sin(a * 2),
-          Math.atan2(-s * du - c * dw, c * du - s * dw),
-          0.045 * Math.cos(a * 1.7),
-        );
+      for (const f of fish) {
+        const group=f.group, c=Math.cos(group.heading), s=Math.sin(group.heading);
+        f.nextWander -= dt;
+        if (f.nextWander <= 0) {
+          f.wander = (random()-.5)*.75;
+          f.nextWander = 1.8 + random()*4.5;
+        }
+        const targetX=group.center.x+c*f.along-s*(f.side+f.wander);
+        const targetZ=group.center.z+s*f.along+c*(f.side+f.wander);
+        const gain=1-Math.exp(-dt*f.reaction);
+        const dx=(targetX-f.pos.x)*gain, dz=(targetZ-f.pos.z)*gain;
+        f.pos.x+=dx; f.pos.z+=dz;
+        const bottom=bedHeight(f.pos.x,f.pos.z);
+        const targetY=Math.min(-.35,bottom+group.center.y+f.vertical);
+        const dy=(targetY-f.pos.y)*gain;
+        f.pos.y=Math.max(bottom+.32,f.pos.y+dy);
+        if (Math.abs(dx)+Math.abs(dz)>.00001) {
+          const difference=Math.atan2(dz,dx)-f.yaw;
+          const turn=Math.atan2(Math.sin(difference),Math.cos(difference));
+          f.yaw+=turn*(1-Math.exp(-dt*4));
+          f.bank=THREE.MathUtils.damp(f.bank,THREE.MathUtils.clamp(turn*.36,-.32,.32),3,dt);
+          f.pitch=THREE.MathUtils.damp(f.pitch,Math.atan2(dy,Math.hypot(dx,dz)),3,dt);
+        }
+        if (Math.abs(f.pos.x-cameraX)>36) continue;
+        d.position.copy(f.pos);
+        d.rotation.set(f.bank,-f.yaw,f.pitch,'YXZ');
         d.scale.setScalar(f.scale);
         d.updateMatrix();
-        meshes[i].setMatrixAt(visible++, d.matrix);
-      });
-      meshes[i].count = visible;
-      meshes[i].instanceMatrix.needsUpdate = true;
+        meshes[i].setMatrixAt(visible++,d.matrix);
+      }
+      meshes[i].count=visible;
+      meshes[i].instanceMatrix.needsUpdate=true;
     });
   };
 }
