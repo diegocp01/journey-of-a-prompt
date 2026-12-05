@@ -78,7 +78,7 @@ function gate(delay,fn,label){gates.push({t:clock+delay-.001,fn,label});gates.so
 function release(){if(!waiting) return;waiting=false;const g=gates.shift();if(g.fn) g.fn();renderHUD();}
 function at(delay,fn){tasks.push({start:clock+delay,dur:0,fn});}
 function tween(delay,dur,fn,easing){tasks.push({start:clock+delay,dur,fn,easing});}
-function clearTasks(){writingDesk?.routerSignal.setActivity(0,0);mapFade.getAnimations().forEach(a=>a.cancel());cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];liveTimer=null;gates=[];waiting=false;stepping=false;realSpeed=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;softs=[];readUntil=0;openAt=Infinity;setLegend(false);}
+function clearTasks(){landingPose=null;writingDesk?.routerSignal.setActivity(0,0);mapFade.getAnimations().forEach(a=>a.cancel());cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];liveTimer=null;gates=[];waiting=false;stepping=false;realSpeed=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;softs=[];readUntil=0;openAt=Infinity;setLegend(false);}
 /* the small "hair next to a glass thread" panel above the bottom bar */
 function setLegend(on){$("sizeLegend").classList.toggle("on",on);}
 function runTasks(){
@@ -394,7 +394,7 @@ function drawPhone(g,w,h,photo=false,press=thumbPress){
   paintPhone(g,w,h,ui,phoneState,photo,press,tapFx);
 }
 const phoneTex=canvasTex(phoneLayout.width*2,phoneLayout.height*2,drawPhone);
-let photoGrip,hand,wifiLabel;
+let phoneScreen,photoGrip,hand,wifiLabel;
 function redrawPhone(){
   if(photoGrip?.ready) photoGrip.redraw(thumbPress);
   else phoneTex.redraw();
@@ -443,7 +443,7 @@ function setThumb(p){
   [[.0379,.014,.036],[-.0379,.044,.051],[-.0379,.022,.036],[-.0379,.004,.018]].forEach(([x,y0,y1])=>bx(x-.0006,x+.0006,y0,y1,-.0015,.0015,frame,{parent:phoneBody,cast:false}));
   const SW=.0722,SH=.1544,scrG=new THREE.ShapeGeometry(slabShape(SW,SH,.0106),20),uv=scrG.attributes.uv,ps=scrG.attributes.position;
   for(let i=0;i<uv.count;i++) uv.setXY(i,ps.getX(i)/SW+.5,ps.getY(i)/SH+.5);
-  const phoneScreen=new THREE.Mesh(scrG,new THREE.MeshBasicMaterial({map:phoneTex.tex,color:0xf0f0f0,toneMapped:false}));
+  phoneScreen=new THREE.Mesh(scrG,new THREE.MeshBasicMaterial({map:phoneTex.tex,color:0xf0f0f0,toneMapped:false}));
   phoneScreen.material.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',phoneMapFragment);
   };
@@ -739,12 +739,12 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
    ===================================================================== */
 const hero=new THREE.Group(),heroIn=new THREE.Group();hero.add(heroIn);scene.add(hero);
 const PAPER_DAY=new THREE.Color(0xb9b09c),PAPER_DARK=new THREE.Color(0xfbf3df);
-let heroS=.7,heroVis=0,heroScaleOverride=null,lockOn=0,lockGoal=0,lightOn=0,lightGoal=0,heroDark=0,heroPaper,heroFlap,heroGlow,envelopeHinge;
+let heroS=.7,heroVis=0,heroScaleOverride=null,lockOn=0,lockGoal=0,lightOn=0,lightGoal=0,heroDark=0,heroPaper,heroFlap,heroGlow;
 const lockG=new THREE.Group();
 let mapEnvelopeRim;
 {
-  const {body,paper,flap,hinge}=makeEnvelope(heroIn,lockG);
-  heroPaper=paper;heroFlap=flap;envelopeHinge=hinge;
+  const {body,paper,flap}=makeEnvelope(heroIn,lockG);
+  heroPaper=paper;heroFlap=flap;
   // A narrow map-symbol rim keeps the paper legible against white cloud cover.
   mapEnvelopeRim=new THREE.Mesh(body.geometry,new THREE.MeshBasicMaterial({color:0x182a41,toneMapped:false}));
   mapEnvelopeRim.scale.set(1.11,1.15,1);mapEnvelopeRim.position.z=-.01;
@@ -1236,9 +1236,40 @@ const POSE=[
   null,
   {hero:[1.475,1.035,-.07],cam:[1.2,1.035,.05],look:[1.5,.975,-.012]}
 ];
+// Match the flying paper to the inline envelope on either handset display.
+function replyLanding(){
+  const screen=photoGrip.ready?photoGrip.screen:phoneScreen;
+  const {width,height,reply}=phoneLayout;
+  if(!screen.geometry.boundingBox) screen.geometry.computeBoundingBox();
+  const bounds=screen.geometry.boundingBox, size=bounds.getSize(V(0,0,0));
+  const target=V(bounds.min.x+size.x*reply.x/width,bounds.max.y-size.y*reply.y/height,0);
+  const approach=screen.localToWorld(target.clone().add(V(.019,.039,.072)));
+  const aboveHand=screen.localToWorld(target.clone().add(V(.095,.105,.070)));
+  const scale=size.x*reply.width/width/.16; // folded paper width
+  target.z=.005*scale; // rear face clears the glass until the inline image takes over
+  return {contact:screen.localToWorld(target),approach,aboveHand,scale,
+    rotation:screen.getWorldQuaternion(new THREE.Quaternion())};
+}
+let landingPose=null, landingProgress=0;
+function receiveReply(delivery){
+  landingPose=null;
+  heroVis=0;
+  phoneState.delivery=delivery;
+  if(delivery==="read") phoneState.words=[...ui.answer];
+  redrawPhone();
+}
+function landReply(delay,duration,delivery){
+  const landing=replyLanding();
+  tween(delay,duration,p=>{
+    landingPose=landing;landingProgress=p;
+    hero.position.lerpVectors(landing.approach,landing.contact,p);
+  },ease);
+  at(delay+duration,()=>receiveReply(delivery));
+}
 function homeRoute(){
   const router=writingDesk.router.localToWorld(V(0,.05,0));
-  const points=[[1.47,.99,0],router.toArray(),[2.08,.77,router.z],
+  const landing=replyLanding();
+  const points=[landing.approach.toArray(),landing.aboveHand.toArray(),router.toArray(),[2.08,.77,router.z],
     ...homeMessagePoints,[65,.59,-1.95],[70,.35,-1.6],[100,.35,0],[118,.6,0],
     [130,.8,0],[150,-8,0],[190,-12.3,0],[230,-8,0],[250,.8,0],[263,3,0],[285,3,0],
     [298,2,0],[306,1.8,0],[313.5,1.6,0],[316,1.6,2.6],[319,1.6,2.6],[339.74,1.52,3.32]];
@@ -1324,6 +1355,7 @@ function travel(o){
 /* chase camera along the long route (trip home + real-speed replay) */
 function ride(u0,u1,dur,easing,delay=0){
   const dir=Math.sign(u1-u0),homePath=homeRoute(),length=homePath.getLength();
+  const phoneView=v3(POSE[HOME].cam);
   tween(delay,dur,p=>{
     const u=u0+(u1-u0)*p;
     homePath.getPointAt(u,hero.position);
@@ -1331,16 +1363,21 @@ function ride(u0,u1,dur,easing,delay=0){
     const s=heroScaleAt(hero.position);
     homePath.getPointAt(clamp01(u-dir*(2.6*s+.5)/length),camBase);
     camBase.y+=.3*s;
+    if(dir<0){
+      const arrival=1-smooth(.25,2,u*length);
+      camBase.lerp(phoneView,arrival);
+      // The outdoor scale and chase lag would carry the paper past the close-up.
+      heroS=THREE.MathUtils.lerp(heroS,s,arrival);
+      lookCur.lerp(hero.position,arrival);
+    }
     lookGoal.copy(hero.position);
-    // On the 0.4-second return, an eased target lags behind the camera and points away from home.
+    // On the fast return, an eased target lags behind the camera and points away from home.
     if(realSpeed&&dir<0) lookCur.copy(lookGoal);
   },easing||ease);
 }
 function placeAt(i,P=POSE[i]){
-  envelopeHinge.rotation.x=0;
   heroScaleOverride=null;
   hero.position.set(...P.hero);camBase.set(...P.cam);lookGoal.set(...P.look);lookCur.copy(lookGoal);
-  if(i===HOME&&camera.aspect<1) hero.position.set(1.48,1.075,-.012); /* tall screens: the envelope waits above the phone */
   heroS=heroScaleAt(hero.position);heroVis=i===0?0:1;
   lockGoal=lockOn=(i<=3||i===HOME)?1:0;
   for(let k=0;k<TRAIL;k++) hero.position.toArray(trailPos,k*3);
@@ -1491,13 +1528,8 @@ const actions=[
   },
   null,
   ()=>{ /* the envelope is unlocked on the phone and the whole answer lands at once */
-    lockGoal=0;
-    tween(.09,.52,p=>{envelopeHinge.rotation.x=-1.48*p;},ease);
-    const sp=textSprite(ui.answer.join(" "),.015,{bg:"#f4b63a",color:"#2a1c02",border:"rgba(255,255,255,.6)"}),a=hero.position.clone().add(V(0,.04,0)),b=V(1.49,1,0);
-    const W=sp.scale.x,H=sp.scale.y;sp.scale.set(.001,.001,1);sp.position.copy(a);scene.add(sp);temps.push(sp);
-    tween(.05,.3,p=>sp.scale.set(W*Math.max(.001,p),H*Math.max(.001,p),1),outBack);
-    tween(.5,.35,p=>{sp.position.lerpVectors(a,b,p);sp.scale.set(W*(1-.6*p),H*(1-.6*p),1);},ease);
-    at(.85,()=>{scene.remove(sp);showHero(0,.28);phoneState.words=[...ui.answer];redrawPhone();});
+    receiveReply("unlocked");
+    at(.85,()=>receiveReply("read"));
     return 2.2;
   }
 ];
@@ -1528,6 +1560,7 @@ function go(i,cut){
   if(!cinematic || i===2){
     if(i===MODEL){lockGoal=lockOn=0;setSub(0);return;}
     placeAt(i);
+    if(i===HOME) receiveReply("sealed");
     if(i===2) showGlobe("route");
     busy=false;renderHUD();
     return;
@@ -1542,6 +1575,7 @@ function go(i,cut){
     flash(()=>{
       placeAt(-1,GPU_POSE);lockGoal=lockOn=1;
       ride(1,0,5.6);
+      landReply(5.6,1.3,"sealed");
       travel({delay:5.6,cam:[POSE[HOME].cam],look:POSE[HOME].look,dur:1.3,follow:false});
       at(6.9,()=>{busy=false;renderHUD();});
     });
@@ -1618,14 +1652,15 @@ function introCam(snap){
 }
 function replay(){
   clearTasks();
-  busy=true;realSpeed=true;heroVis=1;envelopeHinge.rotation.x=0;renderHUD();
-  phoneState.words=[];redrawPhone();
+  busy=true;realSpeed=true;heroVis=1;renderHUD();
+  phoneState.words=[];phoneState.delivery=null;redrawPhone();
   liveTimer=clock;
   const lin=t=>t*t*(3-2*t);
   ride(0,1,.45,lin);
   // Queue both legs up front so the window approach finishes before the phone camera samples its start.
-  ride(1,0,.4,lin,.6);
-  at(1,()=>{liveTimer=null;showTimer(20);showHero(0,.25);phoneState.words=[...ui.answer];redrawPhone();});
+  ride(1,0,.32,lin,.6);
+  landReply(.92,.08,"read");
+  at(1,()=>{liveTimer=null;showTimer(20);});
   travel({delay:1,cam:[POSE[HOME].cam],look:POSE[HOME].look,dur:.6,follow:false});
   at(2,()=>{realSpeed=false;replayed=true;finale();});
 }
@@ -1802,8 +1837,8 @@ function showsNarratedSubject(cue,zone){
     case "scores": return ms.visible && chart.visible && chartBars[1].p.visible;
     case "predict": return ms.visible && ans[0].visible && ans[0].scale.x>.3;
     case "loop": return ms.visible && ans.at(-1).visible && ans.at(-1).scale.x>.3;
-    case "home": return world.visible && heroVis>.5 && (zone==="dc" || zone==="room" || zone==="out" || zone==="sea");
-    case "answer": return zone==="room" && (envelopeHinge.rotation.x<-.1 || phoneState.words.length>0);
+    case "home": return world.visible && (heroVis>.5 || phoneState.delivery==="sealed") && (zone==="dc" || zone==="room" || zone==="out" || zone==="sea");
+    case "answer": return zone==="room" && (phoneState.delivery==="unlocked" || phoneState.words.length>0);
     case "recap": return realSpeed || (replayed && globe.visible);
   }
 }
@@ -1894,7 +1929,14 @@ function step(dt,draw){
   const a=Math.min(.6,Math.max(.012,camBase.distanceTo(lookCur)*.035));
   camera.translateX(mouse.sx*a);camera.translateY(-mouse.sy*a*.6);camera.lookAt(lookCur);
   hero.quaternion.copy(camera.quaternion);
-  trail.visible=!onRoute;mapEnvelopeRim.visible=onRoute;
+  hero.visible=current!==HOME || !phoneState.delivery;
+  if(landingPose){
+    hero.quaternion.slerp(landingPose.rotation,landingProgress);
+    hero.scale.setScalar(THREE.MathUtils.lerp(heroS,landingPose.scale,landingProgress));
+    heroIn.rotation.z*=1-landingProgress;
+    heroIn.position.y*=1-landingProgress;
+  }
+  trail.visible=hero.visible&&!onRoute;mapEnvelopeRim.visible=onRoute;
   globe.visible=globeOn&&stageOn<.6;
   if(globeOn){
     if(webOn) gAng+=dt*.045;
