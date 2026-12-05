@@ -569,7 +569,8 @@ const seaCurves=[-7,0,7].map(zk=>{
   return cable(pts,seaCableRadius,seaCableMat,14);
 });
 // The exposed verge ends at the paved campus entrance.
-cableCorridor(world,cable([[262,.12,0],[280,.1,0],[300,.08,0],[313.2,.06,0]]),6);
+const campusCable=cable([[262,.12,0],[280,.1,0],[300,.08,0],[313.2,.06,0]]);
+cableCorridor(world,campusCable,6);
 const pulses=new THREE.InstancedMesh(new THREE.SphereGeometry(.16,8,8),E(0xffd27a,3.6),curves.length*7);world.add(pulses);
 label("fiber",108,1.5,-.4,.7);
 let seaLabel,speedLabel;
@@ -1186,13 +1187,9 @@ const POSE=[
   {hero:[1.47,.99,0],cam:[1.19,1.02,.008],look:[1.5,.955,.008]},
   {hero:sealedAtPhone,cam:[1.1,1.02,.008],look:[1.5,.955,.068]},
   {hero:[118,3.5,0],cam:[111,6.2,3.4],look:[140,-1,0]},
-  {hero:[306.5,1.8,0],cam:[302.6,2.5,1.3],look:[312,2.6,0]},
+  {hero:[298,.62,0],cam:[289.5,3.82,4.8],look:[300,2.4,0]},
   null,
   {hero:[1.475,1.035,-.07],cam:[1.2,1.035,.05],look:[1.5,.975,-.012]}
-];
-const TRAVEL=[null,null,
-  {env:[[65,.59,-1.95],[70,.35,-1.6],[85,1,-3.4],[100,1.1,0]],cam:[[63,3,2],[66,3,2.4],[80,3.4,2.4],[96,4.2,3.2]],dur:1.25},
-  {env:[[285,3,0],[298,2,0]],cam:[[274,4.6,3],[292,3,1.6]],dur:1.65}
 ];
 function homeRoute(){
   const router=writingDesk.router.localToWorld(V(0,.05,0));
@@ -1204,6 +1201,8 @@ function homeRoute(){
 }
 const messageCable=seaCurves[1], messageCableLength=messageCable.getLength();
 const cableTangent=V(0,0,0), cablePoint=V(0,0,0);
+const seaRideEnd=.8;
+const rideCableU=p=>clamp01(p*.96+.03);
 const onSeabed=x=>smooth(130,138,x)*(1-smooth(242,250,x));
 
 // Put the trail and the envelope's lower edge on the armor, including the thicker repeater sleeves.
@@ -1218,6 +1217,36 @@ function cableSurfaceAt(u,point){
   // Offset along the normal so the point also tracks the armor on a slope.
   point.x-=(radius+.012)*cableTangent.y;
   point.y+=(radius+.012)*cableTangent.x;
+}
+
+// Continue from the final seabed frame along the actual cable geometry on both sides of the landing.
+function followCableAshore(fromSeabed){
+  const startU=rideCableU(seaRideEnd),waterLength=(1-startU)*messageCableLength;
+  const entrance=v3(POSE[3].hero),landLength=entrance.x-campusCable.getPointAt(0).x;
+  if(!fromSeabed){
+    const start=V(0,0,0);cableSurfaceAt(startU,start);
+    const cam=start.clone().add(V(-5.5,2.2,3.3));
+    placeAt(3,{hero:start.toArray(),cam:cam.toArray(),look:start.toArray()});
+  }
+  const cameraStart=camBase.clone(),aimStart=lookCur.clone(),aimEnd=v3(POSE[3].look);
+  const offset=V(0,0,0),duration=7;
+  tween(0,duration,p=>{
+    const distance=p*(waterLength+landLength);
+    if(distance<=waterLength){
+      cableSurfaceAt(startU+distance/messageCableLength,hero.position);
+      hero.position.y+=(1-onSeabed(hero.position.x))*.24;
+    }else{
+      const ashore=distance-waterLength;
+      campusCable.getPointAt(ashore/campusCable.getLength(),hero.position);
+      hero.position.y+=seaCableRadius+.012+.24+.14*smooth(0,landLength,ashore);
+    }
+    const land=smooth(245,275,hero.position.x),blend=smooth(0,.16,p);
+    offset.set(-5.5-3*land,2.2+land,3.3+1.5*land);
+    camBase.copy(hero.position).add(offset).lerp(cameraStart,1-blend);
+    lookGoal.copy(hero.position);lookGoal.y+=.24;
+    lookGoal.lerp(aimEnd,smooth(274,298,hero.position.x)).lerp(aimStart,1-blend);
+  },p=>p*p*(3-2*p));
+  at(duration,()=>{busy=false;renderHUD();});
 }
 
 function followCableHome(point){
@@ -1341,7 +1370,7 @@ const actions=[
     let coastCamera;
     const rideTo=p=>{
       coastCamera.getPointAt(p,camBase);
-      cableSurfaceAt(clamp01(p*.96+.03),tmp);
+      cableSurfaceAt(rideCableU(p),tmp);
       const contact=onSeabed(tmp.x);
       tmp.y+=(1-contact)*.24;
       hero.position.copy(tmp);
@@ -1366,7 +1395,7 @@ const actions=[
       // Start at the submerged cable and finish on the rising continental slope.
       // The fish and cable remain visible if the viewer stays to listen.
       rideTo(.23);
-      tween(0,6.1,p=>rideTo(.23+.57*p),ease);
+      tween(0,6.1,p=>rideTo(.23+(seaRideEnd-.23)*p),ease);
       speedLabel.visible=true;
       tween(.1,.4,p=>{speedLabel.material.opacity=p;});
       tween(2.4,.5,p=>{speedLabel.material.opacity=1-p;});
@@ -1415,6 +1444,7 @@ function go(i,cut){
   done=false;replayed=false;subNote="";sub=0;busy=true;beat=-1;item=0;fin=0;boost=1.5;
   current=i;
   setTimer(T[i]);renderHUD();
+  if(i===3 && cinematic && globeOn) dissolveView();
   hideGlobe();resetStop(i);
   if(i===1){
     if(!cinematic){resetStop(0);phoneState.mode="sent";redrawPhone();}
@@ -1426,6 +1456,11 @@ function go(i,cut){
     at(.95,()=>{dissolveView();showGlobe("route");regionZoom=0;});
     tween(.95,1.25,p=>{regionZoom=p;},ease);
     at(2.2,()=>{busy=false;renderHUD();});
+    return;
+  }
+  if(i===3){
+    if(reducedMotion.matches){placeAt(3);busy=false;renderHUD();}
+    else followCableAshore(cinematic);
     return;
   }
   if(!cinematic || i===2){
@@ -1450,9 +1485,6 @@ function go(i,cut){
     });
     return;
   }
-  const t=TRAVEL[i],P=POSE[i];
-  travel({env:[...t.env,P.hero],cam:[...t.cam,P.cam],look:P.look,dur:t.dur});
-  at(t.dur,()=>{busy=false;renderHUD();});
 }
 function descendToFiber(){
   busy=true;openAt=Infinity;renderHUD();
@@ -1679,8 +1711,8 @@ function zoneVis(zn){
   skyGroup.visible=zn==="out"||zn==="room";
   setShadowExt(zn==="room"?6:zn==="cut"?9:45);
   writingDesk.updateView(camera,zn==="room");
-  seaLabel.visible=zn==="sea";
-  campus.visible=c.x>=245 && world.visible;
+  seaLabel.visible=zn==="sea" && current===2;
+  campus.visible=c.x>=225 && world.visible;
   roofHardware.visible=c.x>240&&c.x<445&&zn!=="dc";
   dataHallFittings.visible=c.x>249&&c.x<410&&Math.abs(c.z)<45&&c.y<14;
 }
@@ -1698,7 +1730,7 @@ function showsNarratedSubject(cue,zone){
     case "route": return globe.visible && !webOn && globeLabels.every(label=>label.visible);
     case "fiber": return cutFx.root.visible;
     case "seafloor": return zone==="sea" && heroVis>.5;
-    case "data-center": return zone==="dc" && !globe.visible;
+    case "data-center": return !globe.visible && (zone==="sea" || (zone==="out" && campus.visible) || zone==="dc");
     case "security": return zone==="dc" && secState==="checking";
     case "gpu": return !$("chipLesson").hidden && !!$("chipLesson").querySelector(".chip-flow");
     case "tokens": return !$("chipLesson").hidden && !!$("chipLesson").querySelector(".token-key");
