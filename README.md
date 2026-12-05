@@ -6,7 +6,7 @@ It opens on a title screen with a small 3D model of the whole trip, then you fol
 
 1. **Your phone**: the words become 1s and 0s, then get locked.
 2. **Through the air**: Wi-Fi carries the prompt to the desk router. The home’s fiber connection carries it to the internet provider.
-3. **The internet**: ride inside a glass thread as the message itself, see the cable cut open to show its layers and laser light, then cross the ocean floor.
+3. **The internet**: see the cable open to reveal its layers and the light traveling through glass fibers, then follow it along the ocean floor.
 4. **Data center**: the front door, then the GPU chips where the AI lives.
 5. **Inside the AI**: split the words, give them meaning, link them, score the next word, repeat.
 6. **Trip home**: the whole answer comes back in one piece (a block response, not streaming), then a recap of the whole trip.
@@ -37,7 +37,6 @@ An internet connection is needed: the 3D engine, textures and models are loaded 
 - `js/nature.js`: fir trees built from twig and bark photos, scattered plants and rocks, and the daylight sky. Distant tree stands use views baked from the same trees.
 - `js/city.js`: the towns at each end of the trip.
 - `js/intro.js`: the opening screen's small 3D model of the whole trip.
-- `js/tunnel.js`: the first-person ride inside the cable.
 - `js/cable-cutaway.js`: the cable cut open on the sea floor, with its layers sliding out and laser light in the glass threads.
 - `js/caustics.js`: the moving net of sunlight on the sea floor, rocks and cable.
 - `js/earth.js`: the globe's land, water, clouds, atmosphere and city lights.
