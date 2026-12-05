@@ -17,7 +17,7 @@ import {createNarration} from './narration.js';
 import {createHand,HP} from './hand.js';
 import {addPhoneHardware} from './handset.js';
 import {createPhotoGrip} from './phone-grip.js';
-import {paintPhone,phoneLayout} from './phone-screen.js';
+import {paintPhone,phoneLayout,phoneMapFragment} from './phone-screen.js';
 import {createForest,scatter,createClouds,tickNature,landGround,distantRidges} from './nature.js';
 import {createCity} from './city.js';
 import {byteHardware} from './byte-stage.js';
@@ -444,6 +444,9 @@ function setThumb(p){
   const SW=.0722,SH=.1544,scrG=new THREE.ShapeGeometry(slabShape(SW,SH,.0106),20),uv=scrG.attributes.uv,ps=scrG.attributes.position;
   for(let i=0;i<uv.count;i++) uv.setXY(i,ps.getX(i)/SW+.5,ps.getY(i)/SH+.5);
   const phoneScreen=new THREE.Mesh(scrG,new THREE.MeshBasicMaterial({map:phoneTex.tex,color:0xf0f0f0,toneMapped:false}));
+  phoneScreen.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',phoneMapFragment);
+  };
   phoneScreen.position.z=.00485;phoneBody.add(phoneScreen);
   addPhoneHardware(phoneBody,frame);
   photoGrip=createPhotoGrip(inner,drawPhone,{onReady:()=>{

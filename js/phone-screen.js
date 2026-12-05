@@ -4,8 +4,14 @@ export const phoneLayout = {
   width: 420, height: 912, send: { x: 385, y: 530, radius: 16 },
 };
 const W = phoneLayout.width, H = phoneLayout.height, send = phoneLayout.send;
+// Preserve small letter strokes in close-ups. Use ordinary mip filtering again
+// as the handset recedes so the keyboard stays stable during camera moves.
+export const phoneMapFragment = `
+  float pointsPerPixel = fwidth(vMapUv.y) * ${H.toFixed(1)};
+  float detailBias = -.65 * (1. - smoothstep(2.5, 5., pointsPerPixel));
+  diffuseColor *= texture2D(map, vMapUv, detailBias);`;
 const FONT = "-apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', sans-serif";
-const ink = '#19191c', muted = '#73747b', accent = '#98b537';
+const ink = '#19191c', muted = '#52535b', accent = '#98b537';
 
 function pill(g, x, y, w, h, r, fill, stroke) {
   g.beginPath();
@@ -84,7 +90,7 @@ function drawKey(g, x, y, w, label, special = false) {
     circle(g,cx-2.9,cy-2,1.15,ink);circle(g,cx+2.9,cy-2,1.15,ink);
     g.beginPath();g.arc(cx,cy+0.2,4.2,.16*Math.PI,.84*Math.PI);g.stroke();
   } else if (label) {
-    text(g,label,cx,cy+(label==='123'?0.1:-0.2),label==='123'?16.6:22.4,ink,400,'center');
+    text(g,label,cx,cy+(label==='123'?0.1:-0.2),label==='123'?18:25,ink,500,'center');
   }
 }
 // The keyboard is a static part of each language's draft. Reuse its texture
@@ -98,7 +104,7 @@ function keyboard(copy) {
   const coat=g.createLinearGradient(0,565,0,912);
   coat.addColorStop(0,'#d9dbe1');coat.addColorStop(1,'#cdd0d9');
   pill(g,.2,565.4,419.6,347.2,26,coat,'#c5c7cd');
-  copy.suggestions.forEach((s,i)=>text(g,s,70+i*140,590,16.7,muted,400,'center'));
+  copy.suggestions.forEach((s,i)=>text(g,s,70+i*140,590,18,muted,500,'center'));
   for (const x of [139.5,279.5]) line(g,[[x,579.7],[x,601.7]],'#b4b6be',.75);
   function row(letters,x,y,width) {
     const gap=7.1, key=(width-gap*(letters.length-1))/letters.length;
@@ -122,20 +128,20 @@ function keyboard(copy) {
 }
 function toolsRow(g, y, labels) {
   line(g,[[26.8,y],[42.9,y]],ink,1.9);line(g,[[34.85,y-8],[34.85,y+8]],ink,1.9);
-  text(g,labels.model,67,y+.6,14.7,ink,520);
+  text(g,labels.model,67,y+.6,16.5,ink,600);
   const width=g.measureText(labels.model).width;
-  text(g,labels.effort,67+width+4.3,y+.6,14.5,muted);
+  text(g,labels.effort,67+width+4.3,y+.6,16.5,muted,500);
 }
 function draft(g, ui, press, ripple) {
   control(g,12.3,463.1,395.2,89.5,22);
   const x=28.5, y=491.2;
-  text(g,ui.prompt,x,y,17.0);
+  text(g,ui.prompt,x,y,25,ink,600);
   const end=x+g.measureText(ui.prompt).width, marked=ui.prompt.indexOf(ui.keyboard.underline);
   if (marked>=0) {
     const start=x+g.measureText(ui.prompt.slice(0,marked)).width;
-    line(g,[[start,y+7.1],[start+g.measureText(ui.keyboard.underline).width,y+7.1]],accent,1.65);
+    line(g,[[start,y+12],[start+g.measureText(ui.keyboard.underline).width,y+12]],accent,1.65);
   }
-  line(g,[[end+1.1,y-11.1],[end+1.1,y+11.1]],accent,1.6);
+  line(g,[[end+1.5,y-13],[end+1.5,y+13]],accent,1.6);
   toolsRow(g,send.y,ui.labels);mic(g,338.7,send.y,1);
   if (ripple>0 && ripple<1) {
     const q=1-(1-ripple)**2;
