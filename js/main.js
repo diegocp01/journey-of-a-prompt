@@ -1125,17 +1125,19 @@ function selectAttention(f){
   focusTok=f;highlightTok(f);
   arcGroup.children.forEach(m=>{m.geometry.dispose();m.material.dispose();});arcGroup.clear();
   ui.relations[f].lines.forEach((ln,i)=>{
-    const a=V(xs[f],ROW_Y+.46,0),b=V(xs[ln.to],ROW_Y+.46,0),h=1.2+Math.abs(a.x-b.x)*.6;
+    // Information flows from available context into the selected position.
+    const inset=ln.from===f?.25:0;
+    const a=V(xs[ln.from]-inset,ROW_Y+.46,0),b=V(xs[f]+inset,ROW_Y+.46,0),h=1.2+Math.abs(a.x-b.x)*.6;
     const curve=new THREE.QuadraticBezierCurve3(a,V((a.x+b.x)/2,a.y+h,0),b);
     const radius=.02+ln.w*.011;
     const geo=new THREE.TubeGeometry(curve,48,radius,8);
     const signal=new THREE.Mesh(new THREE.SphereGeometry(radius*1.9,12,8),new THREE.MeshBasicMaterial({color:0xfff3ce}));
     signal.visible=false;arcGroup.add(signal);
-    // A socket anchors each arc to the word it supplies as context.
-    const terminal=new THREE.Mesh(new THREE.TorusGeometry(.077,.018,6,20),new THREE.MeshBasicMaterial({color:ui.tokens[ln.to].color}));
+    // The signal ends at the position receiving context.
+    const terminal=new THREE.Mesh(new THREE.TorusGeometry(.077,.018,6,20),new THREE.MeshBasicMaterial({color:ui.tokens[ln.from].color}));
     terminal.position.copy(b);arcGroup.add(terminal);
     const total=geo.index.count;geo.setDrawRange(0,0);
-    arcGroup.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:ui.tokens[ln.to].color})));
+    arcGroup.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:ui.tokens[ln.from].color})));
     tween(i*.12,.8,p=>{
       geo.setDrawRange(0,Math.floor(total*p/3)*3);
       signal.visible=p<1;curve.getPointAt(p,signal.position);
@@ -1190,7 +1192,7 @@ function setSub(k){
     setCells(()=>0);
     patternsVisible=false;
     tween(.05,.85,p=>{setCells(c=>clamp01(p*2.4-c.delay*2));patternsVisible=p>.35;});
-    softs.push(clock+2.8);at(2.8,()=>{if(!subNote) selectFingerprint(3);});
+    highlightTok(1);
   }
   if(k===2){at(.12,()=>{if(!subNote) selectAttention(3);});}
   if(k===3){

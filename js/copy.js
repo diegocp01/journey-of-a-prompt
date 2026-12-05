@@ -33,8 +33,8 @@ export const appCopy={
     finale:["The whole trip",[["20 seconds","from Send to answer. Almost all of it is the AI thinking."],"In 1858, the first ocean cable needed <b>16 hours</b> for 98 words.","Nobody owns the internet. Billions of machines just pass it on."]],
     subs:[
       {name:"Split",title:"How does the AI read your words?",say:"A barcode identifies a product. A <b>token ID</b> identifies a piece of text. Tap one."},
-      {name:"Meaning",title:"Give each piece meaning",say:"A list of numbers, like a <b>fingerprint</b>. Tap a word."},
-      {name:"Links",title:"Words look at each other",say:"Thicker line, stronger <b>link</b>. Tap a word."},
+      {name:"Meaning",title:"One word, two meanings",say:"<b>Capital</b> starts with one learned number pattern. A capital city? Money to open a bakery?"},
+      {name:"Links",title:"Attention uses context",say:"In “capital of <b>France</b>,” which meaning fits? Tap a word to explore its clues."},
       {name:"Next word",title:"Score the next word",say:"Every possible word gets a <b>score</b>."},
       {name:"Loop",title:"Add it. Go again.",say:"One word at a time, over and over."}
     ],
@@ -47,17 +47,17 @@ export const appCopy={
     choices:[{word:"Paris",percent:92,color:"#ffb545"},{word:"Lyon",percent:3,color:"#55a7ff"},{word:"Marseille",percent:2,color:"#b685ff"},{word:"Berlin",percent:1,color:"#28d7bd"},{word:"the",percent:1,color:"#ff6f91"}],
     tokens:[
       {word:"The",id:464,color:"#76d5c2",kind:"pointer word",meaning:"It says a specific thing is coming."},
-      {word:"capital",id:3797,color:"#f6bd60",kind:"idea word",meaning:"It leans toward city, government and country."},
+      {word:"capital",id:3797,color:"#f6bd60",kind:"idea word",meaning:"A capital can be a city or the money used to start a business."},
       {word:"of",id:286,color:"#7fb3ff",kind:"connector",meaning:"It says the capital belongs to something."},
       {word:"France",id:4942,color:"#8fd17f",kind:"place name",meaning:"It points to a country in Europe and facts about it."},
       {word:"is",id:374,color:"#bda7f2",kind:"helper verb",meaning:"It signals that the next word completes a fact."}
     ],
     relations:[
-      {label:"sets up that a specific thing is coming.",lines:[{to:1,w:6},{to:3,w:3},{to:4,w:2}]},
-      {label:"links hard to France: a capital needs a country.",lines:[{to:3,w:11},{to:2,w:6},{to:4,w:5},{to:0,w:3}]},
-      {label:"is the bridge between capital and France.",lines:[{to:1,w:9},{to:3,w:9},{to:4,w:3}]},
-      {label:"looks back at capital and ahead to is.",lines:[{to:1,w:11},{to:4,w:7},{to:2,w:5},{to:0,w:2}]},
-      {label:"leans on France and capital to guess what comes next.",lines:[{to:3,w:12},{to:1,w:9},{to:2,w:5},{to:0,w:4}]}
+      {label:"is the first word. Only its own information is available here.",lines:[{from:0,w:6}]},
+      {label:"can use “The,” but the phrase so far could still be about a city or money.",lines:[{from:0,w:6}]},
+      {label:"links back to “capital.” Capital of what? The next word gives a clue.",lines:[{from:1,w:9},{from:0,w:3}]},
+      {label:"is the clue. In “capital of France,” a capital is a city.",lines:[{from:1,w:11},{from:2,w:5}]},
+      {label:"can draw on “capital” and “France” to predict a city such as Paris.",lines:[{from:3,w:12},{from:1,w:9},{from:2,w:5},{from:0,w:4}]}
     ]
   },
   es:{
@@ -93,8 +93,8 @@ export const appCopy={
     finale:["Todo el viaje",[["20 segundos","de Enviar a la respuesta. Casi todo es la IA pensando."],"En 1858, el primer cable oceánico necesitó <b>16 horas</b> para 98 palabras.","Nadie es dueño de internet. Miles de millones de máquinas solo lo pasan."]],
     subs:[
       {name:"Separar",title:"¿Cómo lee la IA tus palabras?",say:"Un código de barras identifica un producto. El <b>ID de un token</b> identifica un trocito de texto. Toca uno."},
-      {name:"Significado",title:"Dar significado a cada pieza",say:"Una lista de números, como una <b>huella digital</b>. Toca una palabra."},
-      {name:"Conexiones",title:"Las palabras se miran",say:"Línea más gruesa, <b>conexión</b> más fuerte. Toca una palabra."},
+      {name:"Significado",title:"Una palabra, dos sentidos",say:"<b>Capital</b> parte de un patrón de números que aprendió el modelo. ¿Una ciudad? ¿Dinero para abrir una panadería?"},
+      {name:"Conexiones",title:"La atención usa el contexto",say:"En «la capital de <b>Francia</b>», ¿qué significa «capital»? Toca una palabra para ver las pistas."},
       {name:"Siguiente palabra",title:"Puntuar la siguiente palabra",say:"Cada palabra posible recibe un <b>puntaje</b>."},
       {name:"Bucle",title:"Agregarla. Otra vez.",say:"Una palabra a la vez, una y otra vez."}
     ],
@@ -107,17 +107,17 @@ export const appCopy={
     choices:[{word:"París",percent:92,color:"#ffb545"},{word:"Lyon",percent:3,color:"#55a7ff"},{word:"Marsella",percent:2,color:"#b685ff"},{word:"Berlín",percent:1,color:"#28d7bd"},{word:"la",percent:1,color:"#ff6f91"}],
     tokens:[
       {word:"La",id:464,color:"#76d5c2",kind:"palabra que señala",meaning:"Avisa que viene una cosa específica."},
-      {word:"capital",id:3797,color:"#f6bd60",kind:"palabra de idea",meaning:"Apunta a ciudad, gobierno y país."},
+      {word:"capital",id:3797,color:"#f6bd60",kind:"palabra de idea",meaning:"La capital es una ciudad. El capital puede ser el dinero para abrir un negocio."},
       {word:"de",id:286,color:"#7fb3ff",kind:"conector",meaning:"Dice que la capital pertenece a algo."},
       {word:"Francia",id:4942,color:"#8fd17f",kind:"nombre de lugar",meaning:"Apunta a un país de Europa y a datos sobre él."},
       {word:"es",id:374,color:"#bda7f2",kind:"verbo de ayuda",meaning:"Avisa que la siguiente palabra completa un dato."}
     ],
     relations:[
-      {label:"avisa que viene una cosa específica.",lines:[{to:1,w:6},{to:3,w:3},{to:4,w:2}]},
-      {label:"se une fuerte a Francia: una capital necesita un país.",lines:[{to:3,w:11},{to:2,w:6},{to:4,w:5},{to:0,w:3}]},
-      {label:"es el puente entre capital y Francia.",lines:[{to:1,w:9},{to:3,w:9},{to:4,w:3}]},
-      {label:"mira hacia capital y hacia es.",lines:[{to:1,w:11},{to:4,w:7},{to:2,w:5},{to:0,w:2}]},
-      {label:"se apoya en Francia y capital para adivinar lo que sigue.",lines:[{to:3,w:12},{to:1,w:9},{to:2,w:5},{to:0,w:4}]}
+      {label:"es la primera palabra. Aquí solo cuenta su propia información.",lines:[{from:0,w:6}]},
+      {label:"toma una pista de «La». Decimos «la capital» para una ciudad y «el capital» para el dinero.",lines:[{from:0,w:6}]},
+      {label:"se conecta con «capital». ¿La capital de dónde? La siguiente palabra da una pista.",lines:[{from:1,w:9},{from:0,w:3}]},
+      {label:"da otra pista. En «la capital de Francia» buscamos una ciudad.",lines:[{from:1,w:11},{from:2,w:5}]},
+      {label:"puede usar «capital» y «Francia» para predecir una ciudad como París.",lines:[{from:3,w:12},{from:1,w:9},{from:2,w:5},{from:0,w:4}]}
     ]
   }
 };
