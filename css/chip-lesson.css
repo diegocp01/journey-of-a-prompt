@@ -40,7 +40,7 @@
 .chip-prompt, .chip-result, .chip-process { text-align: center; }
 .chip-prompt .chip-label { color: #a7d7f4; }
 .chip-result .chip-label { color: #edcf8d; }
-.chip-quote, .chip-prediction, .token-value {
+.chip-quote, .chip-prediction {
   font-family: Georgia, "Times New Roman", serif;
   font-weight: 400;
   line-height: 1.07;
@@ -126,48 +126,50 @@
 .chip-process-caption { color: #e0e7e5; font-size: clamp(.84rem, 1.32vw, 1.05rem); line-height: 1.25; }
 .chip-sr { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 
-.token-diagram { width: min(820px, 100%); text-align: center; }
-.token-pieces { display: flex; flex-wrap: wrap; gap: clamp(6px, 1vw, 12px); justify-content: center; margin: 14px 0 clamp(28px, 6vh, 70px); }
+#chipLesson[data-mode="tokens"]:not([hidden]) {
+  inset: 0 !important;
+  display: block;
+  padding: 0;
+  overflow: visible;
+  pointer-events: none;
+}
 .token-key {
+  position: absolute;
+  pointer-events: auto;
   appearance: none;
-  position: relative;
-  border: 1px solid #69838c;
-  border-radius: 10px;
-  color: #edeeee;
-  background: linear-gradient(155deg, #30454e, #1b3038);
-  box-shadow: 0 3px 0 #08161d;
-  padding: .45em .64em;
-  min-height: 44px;
-  font-size: clamp(1.1rem, 2.4vw, 2.1rem);
-  line-height: 1.1;
+  background: transparent;
+  color: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 0;
   cursor: pointer;
 }
-.token-key[aria-pressed="true"] {
-  color: #292519;
-  border-color: #ffe8aa;
-  background: #efd089;
-  box-shadow: 0 3px 0 #806b43;
-}
-.token-key::after {
-  content: "";
-  position: absolute; inset: auto 24% 3px; height: 2px; border-radius: 2px;
-  background: var(--token-color);
-}
-.token-key[aria-pressed="true"]::after { background: #8b672c; }
-.token-key:hover { border-color: #fff0cb; }
+.token-key:focus-visible { outline: 3px solid white; outline-offset: 2px; }
 .token-ticket {
-  margin: auto;
+  position: absolute;
+  top: min(var(--ticket-top, 58%), calc(100% - 170px));
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: 174px;
+  padding: 10px 8px;
   display: grid;
-  grid-template-columns: minmax(0,1fr) 34px minmax(0,1fr);
-  align-items: center;
-  gap: 12px;
-  max-width: 490px;
-  padding: clamp(17px, 3vh, 29px) 12px;
-  border-block: 1px solid #7eaaad70;
+  justify-items: center;
+  gap: 3px;
+  color: #232323;
+  background: #fffaf0;
+  border-radius: 3px;
+  box-shadow: 0 3px 10px #05041480;
 }
-.token-field { display: grid; gap: 9px; justify-items: center; min-width: 0; }
-.token-value, .token-number { color: #ffe3a3; font-size: clamp(29px, 4.4vw, 56px); }
-.token-number { font-family: ui-monospace, Menlo, monospace; font-weight: 500; line-height: 1.07; letter-spacing: -.045em; }
+.token-value { font: 700 18px/1.1 system-ui, sans-serif; }
+.token-bars { width: 148px; height: 24px; image-rendering: pixelated; }
+.token-id-label { font: 12px/1.2 system-ui, sans-serif; }
+.token-number { font: 600 19px/1.15 ui-monospace, monospace; letter-spacing: .08em; }
+@media (max-height: 520px) {
+  .token-ticket { top: min(var(--ticket-top, 58%), calc(100% - 106px)); padding: 4px; gap: 1px; }
+  .token-bars { height: 14px; }
+  .token-value, .token-number { font-size: 15px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .chip-flow > .chip-arrow { animation: chip-signal .5s .08s ease-out both; }
   .chip-flow > .chip-arrow:nth-last-child(2) { animation-delay: .93s; }
@@ -185,7 +187,6 @@
   .chip-quote span { display: inline; }
   .chip-prediction { margin: 1px 0 0; font-size: clamp(35px, 6.2vh, 62px); }
   .chip-process { gap: 9px; }
-  .token-key { font-size: clamp(16px, 4.7vw, 22px); }
 }
 @media (max-height: 520px) {
   #chipLesson { padding-block: 5px; }
@@ -193,8 +194,6 @@
   .chip-process { gap: 5px; }
   .chip-quote { font-size: clamp(18px, 3vw, 30px); margin-top: 5px; }
   .chip-prediction { font-size: clamp(27px, 5vw, 48px); margin-top: 0; }
-  .token-pieces { margin: 5px 0 12px; }
-  .token-ticket { padding-block: 5px; }
 }
 @media (max-width: 650px) and (max-height: 700px) and (orientation: portrait) {
   .chip-lesson-open .caption { top: 37px; }
@@ -205,7 +204,6 @@
   .chip-quote { margin-top: 2px; font-size: 21px; }
   .chip-process { gap: 4px; }
   .chip-prediction { font-size: 34px; }
-  .token-pieces { margin: 8px 0 16px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   .chip-lesson-open .caption { top: 9px; width: calc(100% - 190px); }

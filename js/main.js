@@ -34,7 +34,7 @@ import {createHomeDetails,inCottageParcel} from './home.js';
 
 import {seaY,bedHeight} from './seafloor.js';
 import {armouredCableMaterial} from './subsea-hardware.js';
-import {showChipLesson, hideChipLesson} from './chip-lesson.js';
+import {showChipLesson, hideChipLesson, layoutTokenControls} from './chip-lesson.js';
 import {lobbyTerrazzo, rackFront, rackRear, acceleratorRack, securityVestibule, serviceAisle, chillerGuards, facilityEntrance} from './data-center.js';
 import {tokenHousing, fingerprintSockets, scoreTracks, patternBoard, displayCell} from './model-pieces.js';
 
@@ -1111,8 +1111,7 @@ function modelCam(lookX,lookY,dist,dur){
 function fitModelStage(k,dur){
   const compact=camera.aspect<.82;
   const start=xs[0]-widths[0]/2,promptEnd=xs[4]+widths[4]/2,pw=promptEnd-start;
-  if(k===0){modelCam(0,ROW_Y-.2,distForWidth(pw+3),dur);return;}
-  if(k===1){modelCam(0,1.55,distForWidth(pw+(compact?.5:3),10),dur);return;}
+  if(k<=1){modelCam(0,1.55,distForWidth(pw+(compact?.5:3),10),dur);return;}
   if(k===2){modelCam(0,3.2,distForWidth(pw+(compact?.55:3),13.5),dur);return;}
   if(k===3){modelCam(CX+(compact?1.55:-1.2),2.7,distForWidth(compact?8.9:13),dur);return;}
   const end=xs.at(-1)+widths.at(-1)/2,answerStart=xs[tok.length]-widths[tok.length]/2;
@@ -1139,7 +1138,7 @@ function setSub(k){
   heroVis=0;
   fitModelStage(k,[1.2,1.2,1.2,1.4,1.6][k]);
   if(k===0){
-    showChipLesson(ui,"tokens");
+    showChipLesson(ui,"tokens",highlightTok);
   }
   if(k===1){
     setCells(()=>0);
@@ -1733,7 +1732,7 @@ function showsNarratedSubject(cue,zone){
     case "data-center": return !globe.visible && (zone==="sea" || (zone==="out" && campus.visible) || zone==="dc");
     case "security": return zone==="dc" && secState==="checking";
     case "gpu": return !$("chipLesson").hidden && !!$("chipLesson").querySelector(".chip-flow");
-    case "tokens": return !$("chipLesson").hidden && !!$("chipLesson").querySelector(".token-key");
+    case "tokens": return ms.visible && !$("chipLesson").hidden && !!$("chipLesson").querySelector(".token-key");
     case "meaning": return ms.visible && cells.visible && patternsVisible;
     case "attention": return ms.visible && arcGroup.visible && arcGroup.children.some(o=>o.geometry?.drawRange.count>0 && o.geometry.type==="TubeGeometry");
     case "scores": return ms.visible && chart.visible && chartBars[1].p.visible;
@@ -1922,6 +1921,7 @@ function step(dt,draw){
   if(!draw) return;
   if(world.visible) updateScans(camera,renderer.domElement.height,zn==="room");
   composer.render();
+  if(current===MODEL && sub===0 && !$("chipLesson").hidden) layoutTokenControls(tok,camera);
   const cue=narration.pendingCue;
   if(cue && showsNarratedSubject(cue,zn)) narration.pictureDrawn();
   if(first){first=false;const l=$("loading");l.style.opacity=0;setTimeout(()=>l.remove(),700);}
