@@ -1,6 +1,7 @@
 // Logical iOS points measured from the reference. The glass, hit test and
 // stationary thumb all use this one Send location.
 export const phoneLayout = {
+  reply: { x: 88, y: 310, width: 108 },
   width: 420, height: 912, send: { x: 385, y: 530, radius: 16 },
 };
 const W = phoneLayout.width, H = phoneLayout.height, send = phoneLayout.send;
@@ -163,6 +164,21 @@ function conversation(g, ui, state) {
   toolsRow(g,813,ui.labels);mic(g,380,813);
   pill(g,145,888,130,5,2.5,'#18181a');
   if (state.mode!=='answer') return;
+  if (state.delivery==='sealed' || state.delivery==='unlocked') {
+    const {x,y,width}=phoneLayout.reply;
+    const half=width/2, h=width*.36;
+    pill(g,x-half,y-h,width,2*h,4,'#b7a588','#846843');
+    line(g,[[x-half+2,y-h+2],[x,y+5],[x+half-2,y-h+2]],'#ffdf94',2.6);
+    const lockX=x+half-17, lockY=y+h-19;
+    const lift=state.delivery==='unlocked'?7:0;
+    g.strokeStyle='#f5f1e3'; g.lineWidth=3; g.beginPath();
+    g.arc(lockX,lockY-12-lift,7,Math.PI,2*Math.PI);
+    g.lineTo(lockX+7,lockY-7); g.stroke();
+    line(g,[[lockX-7,lockY-12-lift],[lockX-7,lockY-7-lift]],'#f5f1e3',3);
+    pill(g,lockX-11,lockY-8,22,17,3,'#805324','#f5f1e3');
+    circle(g,lockX,lockY,2,'#523d23');
+    return;
+  }
   g.font=`500 28px ${FONT}`;
   const answer=[''];
   for (const word of state.words) {
