@@ -96,7 +96,7 @@ function boulder(r, seed) {
   return g;
 }
 
-export function createCableCutaway(scene, glow) {
+export function createCableCutaway(scene, glow, onTextureLoaded) {
   const root = new THREE.Group();
   root.name = 'Cable cut open';
   root.position.copy(CUT_AT);
@@ -129,7 +129,7 @@ export function createCableCutaway(scene, glow) {
     for (let i = 0; i < p.count; i++) p.setY(i, sandH(p.getX(i), p.getZ(i)));
     g.computeVertexNormals();
     const tl = new THREE.TextureLoader(), load = (f, color) => {
-      const t = tl.load(new URL('../assets/ocean/' + f, import.meta.url).href);
+      const t = tl.load(new URL('../assets/ocean/' + f, import.meta.url).href, onTextureLoaded);
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(52, 52); t.anisotropy = 8;
       if (color) t.colorSpace = THREE.SRGBColorSpace;
       return t;
