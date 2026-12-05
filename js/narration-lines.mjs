@@ -67,13 +67,13 @@ export const narrationLines = [
   },
   {
     "id": "meaning",
-    "en": "Tap France. See its pattern? The AI learned these number patterns from text. They help it connect words used in similar ways.",
-    "es": "Toca Francia. ¿Ves ese dibujo? Representa una lista de números. La inteligencia artificial aprendió de muchos textos qué palabras suelen usarse de maneras parecidas."
+    "en": "See the numbers under capital? That’s its starting pattern. Paris is a capital city. The money to open a bakery is capital, too. Which meaning fits here?",
+    "es": "Mira los números bajo la palabra capital. Son su punto de partida. París es la capital de un país. El dinero para abrir una panadería también se llama capital."
   },
   {
     "id": "attention",
-    "en": "Capital of what? Tap France and follow the lines. The AI uses those links to tell which words matter together.",
-    "es": "¿La capital de qué país? Toca Francia y sigue las líneas. Así ves qué palabras le dan pistas a la inteligencia artificial."
+    "en": "Follow the line from capital to France. Attention lets the model combine clues from earlier words. The phrase “capital of France” points to a city. Paris would fit next.",
+    "es": "Sigue la línea de capital a Francia. La atención permite combinar pistas de palabras anteriores. En la frase “la capital de Francia”, buscamos una ciudad. París encaja."
   },
   {
     "id": "scores",
