@@ -92,8 +92,8 @@ export const narrationLines = [
   },
   {
     "id": "home",
-    "en": "Follow the reply back to the house and through the office window. The whole answer is coming home together in one protected message.",
-    "es": "Sigue la respuesta hasta la casa y por la ventana del despacho. Todas las palabras regresan juntas, protegidas en un solo mensaje."
+    "en": "Follow the reply back to the house and through the office window. In this example, the whole answer comes back together.",
+    "es": "Sigue la respuesta hasta la casa y por la ventana del despacho. En este ejemplo, la respuesta llega toda de una vez."
   },
   {
     "id": "answer",
@@ -102,7 +102,7 @@ export const narrationLines = [
   },
   {
     "id": "recap",
-    "en": "Watch the whole trip again. The message traveled fast. Most of those twenty seconds went into building the answer, piece by piece.",
-    "es": "Mira de nuevo el viaje. El mensaje fue y volvió rapidísimo. Casi todos esos veinte segundos se fueron en construir la respuesta, trocito a trocito."
+    "en": "Watch the trip again! Our example took twenty seconds. The AI spent most of that time building the reply. Your next reply might be faster or slower.",
+    "es": "¡Mira el viaje otra vez! Este ejemplo duró veinte segundos. La IA pasó casi todo ese tiempo preparando la respuesta. La próxima puede tardar más o menos."
   }
 ];
