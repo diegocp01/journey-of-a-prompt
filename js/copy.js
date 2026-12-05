@@ -1,7 +1,7 @@
 /* All on-screen text, in English and Spanish. */
 export const appCopy={
   en:{
-    htmlLang:"en",documentTitle:"Journey of a Prompt",brand:"Journey of a prompt",timerLabel:"real time",
+    htmlLang:"en",documentTitle:"Journey of a Prompt",brand:"Journey of a prompt",timerLabel:"Time in this example",
     kicker:(i,n,name)=>`Stop ${i} of ${n} · ${name}`,
     cellularTitle:"If you use mobile data",cellularSay:"The phone sends by radio to a <b>cell tower</b> on your carrier’s network.",
     next:"Next stop →",nextStep:"Next",back:"Go back one step",
@@ -27,10 +27,10 @@ export const appCopy={
        beats:[["The front door",["A check: is it <b>really you</b>?","Only now is the envelope <b>unlocked</b>."]],
               ["What does the chip do?",["Your message reaches a chip called a <b>GPU</b>.","A GPU does many small calculations at once.","The AI uses patterns it learned from text to predict <b>the next word</b>."]]]},
       {name:"Inside the AI"},
-      {name:"Trip home",title:"The answer is back",say:"The whole answer, in <b>one piece</b>.",action:"Open answer",
-       beats:[["All at once",["Unlocked on your phone, only for you.","The whole answer appears <b>at once</b>."]]]}
+      {name:"Trip home",title:"The answer is back",say:"In this example, the reply arrives <b>all at once</b>.",action:"Open answer",
+       beats:[["Your phone unlocks the reply",["Here, the whole answer appears <b>at once</b>.","Other replies can appear <b>bit by bit</b>."]]]}
     ],
-    finale:["The whole trip",[["20 seconds","from Send to answer. Almost all of it is the AI thinking."],"In 1858, the first ocean cable needed <b>16 hours</b> for 98 words.","Nobody owns the internet. Billions of machines just pass it on."]],
+    finale:["The whole trip",[["20 seconds","from Send to reply in this example. The time can vary."],"In 1858, the first ocean cable needed <b>16 hours</b> for 98 words.","Nobody owns the internet. Billions of machines just pass it on."]],
     subs:[
       {name:"Split",title:"How does the AI read your words?",say:"A barcode identifies a product. A <b>token ID</b> identifies a piece of text. Tap one."},
       {name:"Meaning",title:"One word, two meanings",say:"<b>Capital</b> starts with one learned number pattern. A capital city? Money to open a bakery?"},
@@ -61,7 +61,7 @@ export const appCopy={
     ]
   },
   es:{
-    htmlLang:"es",documentTitle:"El viaje de un prompt",brand:"El viaje de un prompt",timerLabel:"tiempo real",
+    htmlLang:"es",documentTitle:"El viaje de un prompt",brand:"El viaje de un prompt",timerLabel:"Tiempo en este ejemplo",
     kicker:(i,n,name)=>`Parada ${i} de ${n} · ${name}`,
     cellularTitle:"Si usas datos móviles",cellularSay:"El teléfono envía la señal a una <b>antena celular</b> de tu operador.",
     next:"Siguiente parada →",nextStep:"Sigue",back:"Volver un paso",
@@ -87,10 +87,10 @@ export const appCopy={
        beats:[["La puerta de entrada",["Un control: ¿<b>de verdad eres tú</b>?","Solo ahora se <b>abre</b> el sobre."]],
               ["¿Qué hace el chip?",["Tu mensaje llega a un chip llamado <b>GPU</b>.","Una GPU hace muchos cálculos a la vez.","La IA usa patrones aprendidos al leer para predecir <b>la siguiente palabra</b>."]]]},
       {name:"Dentro de la IA"},
-      {name:"Viaje de regreso",title:"La respuesta está de vuelta",say:"La respuesta completa, en <b>una sola pieza</b>.",action:"Abrir respuesta",
-       beats:[["Toda de una vez",["Se abre en tu teléfono, solo para ti.","La respuesta completa aparece <b>de una vez</b>."]]]}
+      {name:"Viaje de regreso",title:"La respuesta está de vuelta",say:"En este ejemplo, la respuesta llega <b>de una vez</b>.",action:"Abrir respuesta",
+       beats:[["Tu teléfono abre la respuesta",["Aquí aparece <b>toda de una vez</b>.","Otras respuestas pueden aparecer <b>poco a poco</b>."]]]}
     ],
-    finale:["Todo el viaje",[["20 segundos","de Enviar a la respuesta. Casi todo es la IA pensando."],"En 1858, el primer cable oceánico necesitó <b>16 horas</b> para 98 palabras.","Nadie es dueño de internet. Miles de millones de máquinas solo lo pasan."]],
+    finale:["Todo el viaje",[["20 segundos","del envío a la respuesta en este ejemplo. El tiempo puede variar."],"En 1858, el primer cable oceánico necesitó <b>16 horas</b> para 98 palabras.","Nadie es dueño de internet. Miles de millones de máquinas solo lo pasan."]],
     subs:[
       {name:"Separar",title:"¿Cómo lee la IA tus palabras?",say:"Un código de barras identifica un producto. El <b>ID de un token</b> identifica un trocito de texto. Toca uno."},
       {name:"Significado",title:"Una palabra, dos sentidos",say:"<b>Capital</b> parte de un patrón de números que aprendió el modelo. ¿Una ciudad? ¿Dinero para abrir una panadería?"},

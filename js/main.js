@@ -627,7 +627,7 @@ const secTex=canvasTex(640,150,(g,w,h)=>{
 });
 const signTex=canvasTex(1024,150,(g,w,h)=>{
   g.clearRect(0,0,w,h);g.fillStyle="#d4eeff";g.textAlign="center";g.textBaseline="middle";g.font=`900 96px ${FONT}`;
-  g.fillText(ui.labels.dc.split("").join(" "),w/2,h/2+6);
+  g.fillText(ui.labels.dc.split("").join(" "),w/2,h/2+6,w*.93);
 });
 {
   const fac=pbr(M(0x262d3f,{r:.6,m:.2}),"concrete_wall_008",{tint:0x5d6680}),inw=pbr(M(0x1b2233,{r:.75}),"concrete_wall_008",{tint:0x4a5270}),flo=lobbyTerrazzo(),cyan=E(0x35d6ff,2.2);
@@ -640,8 +640,8 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
   campusBox(300.4,399.6,5,5.3,-25,25,inw,{cast:false,tile:5});
   campusBox(299.92,300,0,4,-2.16,-2,cyan,{cast:false});campusBox(299.92,300,0,4,2,2.16,cyan,{cast:false});campusBox(299.92,300,4,4.16,-2.16,2.16,cyan,{cast:false});
   campusBox(299.92,300,11.3,11.42,-25,25,cyan,{cast:false});campusBox(299.92,300,8.2,8.26,-25,25,E(0x35d6ff,.9),{cast:false});
-  const sign=new THREE.Mesh(new THREE.PlaneGeometry(13,1.9),new THREE.MeshBasicMaterial({map:signTex.tex,transparent:true}));
-  sign.rotation.y=-Math.PI/2;sign.position.set(299.9,6.2,0);campus.add(sign);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(5.5,.81),new THREE.MeshBasicMaterial({map:signTex.tex,transparent:true}));
+  sign.rotation.y=-Math.PI/2;sign.position.set(299.9,5.25,0);campus.add(sign);
   const cool=new THREE.InstancedMesh(new THREE.BoxGeometry(4,1.6,4),M(0x565d68,{r:.7,m:.3}),27),d=new THREE.Object3D();let n=0;
   for(let x=312;x<=392;x+=10) for(let z=-14;z<=14;z+=14){d.position.set(x,13.2,z);d.updateMatrix();cool.setMatrixAt(n++,d.matrix);}
   cool.castShadow=true;campus.add(cool);
@@ -768,7 +768,11 @@ const trail=new THREE.Points(trailGeo,new THREE.PointsMaterial({map:GLOW,color:0
 trail.frustumCulled=false;scene.add(trail);
 function heroScaleAt(p){
   if(p.x>900) return 5;
-  if(p.x<2.3) return .42;
+  if(p.x<2.3){
+    // In front of the phone, fit the outgoing envelope below the prompt.
+    if(current===0||current===1) return .19+.23*smooth(1.49,1.7,p.x);
+    return .42;
+  }
   if(p.x<9) return .42+5.58*smooth(2.3,9,p.x);
   if(p.x<292) return 6;
   if(p.x<304) return 6-2*smooth(292,304,p.x);
@@ -1229,12 +1233,12 @@ function setSub(k){
    ===================================================================== */
 const camBase=V(1.16,.9,.035),lookGoal=V(1.5,.845,0),lookCur=lookGoal.clone(),lookEff=V(0,0,0);
 const GPU_POSE={hero:[339.74,1.52,3.32],cam:[339.25,1.5,2.15],look:[GX,1.3,3.6]};
-const sealedAtPhone=[1.42,1.03,0];
+const sealedAtPhone=[1.46,.975,-.008];
 const POSE=[
   {hero:[1.47,.99,0],cam:[1.19,1.02,.008],look:[1.5,.955,.008]},
   {hero:sealedAtPhone,cam:[1.1,1.02,.008],look:[1.5,.955,.068]},
   {hero:[118,3.5,0],cam:[111,6.2,3.4],look:[140,-1,0]},
-  {hero:[298,.62,0],cam:[289.5,3.82,4.8],look:[300,2.4,0]},
+  {hero:[298,.62,0],cam:[288,3.82,4.8],look:[300,3.25,0]},
   null,
   {hero:[1.475,1.035,-.07],cam:[1.2,1.035,.05],look:[1.5,.975,-.012]}
 ];
@@ -1307,7 +1311,7 @@ function followCableAshore(fromSeabed){
     placeAt(3,{hero:start.toArray(),cam:cam.toArray(),look:start.toArray()});
   }
   const cameraStart=camBase.clone(),aimStart=lookCur.clone(),aimEnd=v3(POSE[3].look);
-  const offset=V(0,0,0),duration=7;
+  const offset=V(0,0,0),arrivalOffset=v3(POSE[3].cam).sub(entrance),duration=7;
   tween(0,duration,p=>{
     const distance=p*(waterLength+landLength);
     if(distance<=waterLength){
@@ -1319,7 +1323,7 @@ function followCableAshore(fromSeabed){
       hero.position.y+=seaCableRadius+.012+.24+.14*smooth(0,landLength,ashore);
     }
     const land=smooth(245,275,hero.position.x),blend=smooth(0,.16,p);
-    offset.set(-5.5-3*land,2.2+land,3.3+1.5*land);
+    offset.set(-5.5,2.2,3.3).lerp(arrivalOffset,land);
     camBase.copy(hero.position).add(offset).lerp(cameraStart,1-blend);
     lookGoal.copy(hero.position);lookGoal.y+=.24;
     lookGoal.lerp(aimEnd,smooth(274,298,hero.position.x)).lerp(aimStart,1-blend);
@@ -1420,7 +1424,7 @@ const actions=[
     for(let k=1;k<=6;k++) at(6.2+k*.05,()=>{stage.lock=k/6;stage.seed++;stageTex.redraw();});
     tween(9.4,.55,p=>{stageScale=1-p;},ease);
     at(9.7,()=>{stageGoal=0;lockGoal=1;showHero(1,.6);});
-    travel({delay:9.4,env:[sealedAtPhone],cam:[[1.1,1.06,.03]],look:sealedAtPhone,dur:1.4});
+    travel({delay:9.4,env:[sealedAtPhone],cam:[POSE[1].cam],look:POSE[1].look,dur:1.4});
     return 10.95;
   },
   ()=>{ /* The home route: phone to Wi-Fi router, then fiber to the provider. */
@@ -1713,7 +1717,7 @@ function renderHUD(){
     title=ui.subs[sub].title;body=itemHTML(subNote||ui.subs[sub].say,subNote?"note":"");
     ticks=ui.subs.map((x,i)=>`<i class="${i<=sub?"on":""}" data-sub="${i}" title="${x.name}"></i>`).join("");
   }
-  else if(current===HOME&&replayed){title=ui.finale[0];body=itemHTML(ui.finale[1][fin]);}
+  else if(current===HOME&&(realSpeed||replayed)){title=ui.finale[0];body=itemHTML(ui.finale[1][fin]);}
   else if(b){
     title=b[0];
     body=done&&stop.after?itemHTML(stop.after,"note"):itemHTML(b[1][Math.min(item,b[1].length-1)]);
@@ -1920,14 +1924,27 @@ function step(dt,draw){
 
   /* camera */
   lookEff.copy(lookGoal);
-  /* on a tall phone screen, step back from the phone in your hand and frame it higher, clear of the buttons */
+  // Keep the handset legible and the end of the forearm beyond the portrait frame.
   const roomPort=camera.aspect<1&&camBase.x<1.4&&camBase.x>-100&&camBase.y<1.2;
   if(camera.aspect<1&&heroVis>.5&&current!==MODEL&&!roomPort&&!cellularView) lookEff.lerp(hero.position,.45);
-  if(roomPort) lookEff.y-=.045;
+  const handset=roomPort?1-smooth(1.18,1.4,camBase.x):0;
+  // Widen the Wi-Fi shot to include the router and aim higher to keep the wrist out.
+  const wideDesk=1-smooth(1.1,1.19,camBase.x);
+  const distance=Math.max(.248+.078*wideDesk,.09/camera.aspect);
+  if(handset){
+    lookEff.y=THREE.MathUtils.lerp(lookEff.y,Math.max(.948+.038*wideDesk,lookEff.y-.042),handset);
+    const halfWidth=distance*Math.tan(camera.fov*Math.PI/360)*camera.aspect;
+    const margin=Math.max(0,halfWidth-.054);
+    lookEff.z=THREE.MathUtils.lerp(lookEff.z,THREE.MathUtils.clamp(lookEff.z,-margin,margin),handset);
+  }
   lookCur.lerp(lookEff,1-Math.exp(-dt*10));
   mouse.sx+=(mouse.x-mouse.sx)*(1-Math.exp(-dt*4));mouse.sy+=(mouse.y-mouse.sy)*(1-Math.exp(-dt*4));
   camera.position.copy(camBase);camera.lookAt(lookCur);
-  if(roomPort){camera.translateZ(.07);camera.lookAt(lookCur);}
+  if(handset){
+    camera.translateZ(handset*(distance-Math.hypot(1.5-camBase.x,.96-camBase.y,camBase.z)));
+    camera.position.y+=.086*wideDesk*handset;
+    camera.lookAt(lookCur);
+  }
   const a=Math.min(.6,Math.max(.012,camBase.distanceTo(lookCur)*.035));
   camera.translateX(mouse.sx*a);camera.translateY(-mouse.sy*a*.6);camera.lookAt(lookCur);
   hero.quaternion.copy(camera.quaternion);
