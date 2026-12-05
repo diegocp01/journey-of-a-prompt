@@ -1587,25 +1587,27 @@ function renderHUD(){
   document.body.classList.toggle("desk-view",!introOn&&(current===0||current===HOME)&&beat<0);
   wifiLabel.visible=!introOn&&current===1&&beat<0&&!cellularView;
   towerLabel.visible=!cellularView;
+  const mb=$("mainBtn"),backButton=$("backBtn");
+  backButton.disabled=introOn;
+  backButton.setAttribute("aria-label",ui.back);
   if(introOn){
     const html=`<h2>${ui.introTitle}</h2>${itemHTML(ui.introSay)}`;
     if(html!==capKey){capKey=html;capTitle=ui.introTitle;$("caption").innerHTML=html;}
     narration.setScreen(lang,1);
     showProgress(1);
-    const mb=$("mainBtn");mb.textContent=ui.start;mb.disabled=busy;mb.removeAttribute("aria-label");mb.removeAttribute("title");
-    $("backBtn").hidden=true;
+    mb.setAttribute("aria-label",ui.start);mb.disabled=busy;
     stageFit();return;
   }
   const stop=ui.stops[current],isModel=current===MODEL;
   const b=!isModel&&beat>=0?stop.beats[beat]:null;
   const nextName=i=>`${ui.nextStep}: ${ui.stops[i].name}`;
-  let title,body,ticks="",labelTxt,shortLabel;
+  let title,body,ticks="",labelTxt;
   const g=stepping&&gates[0],open=busy&&!waiting&&clock>=openAt;
-  if(g){shortLabel=g.label;labelTxt=shortLabel||ui.cont;}
-  else if(busy&&current===HOME&&replayed){labelTxt=ui.cont;shortLabel=labelTxt;}
+  if(g) labelTxt=g.label||ui.cont;
+  else if(busy&&current===HOME&&replayed)labelTxt=ui.cont;
   else if(isModel) labelTxt=sub<4?`${ui.nextStep}: ${ui.subs[sub+1].name}`:nextName(HOME);
-  else if(!done&&!stepping){labelTxt=stop.action;shortLabel=labelTxt;}
-  else if(current===HOME){labelTxt=replayed?ui.restart:ui.replay;shortLabel=labelTxt;}
+  else if(!done&&!stepping)labelTxt=stop.action;
+  else if(current===HOME)labelTxt=replayed?ui.restart:ui.replay;
   else labelTxt=nextName(current+1);
   if(isModel){
     title=ui.subs[sub].title;body=itemHTML(subNote||ui.subs[sub].say,subNote?"note":"");
@@ -1632,10 +1634,9 @@ function renderHUD(){
   const SCR0=[0,3,5,8,11,17],scr=SCR0[current]+2+(isModel?sub+(sub===4&&!(stepping&&gates.length)?1:0):beat+1+(current===HOME&&(replayed||realSpeed)?1:0));
   narration.setScreen(lang,scr);
   showProgress(scr);
-  const mb=$("mainBtn");mb.textContent=shortLabel||"→";mb.title=labelTxt;mb.setAttribute("aria-label",labelTxt);mb.disabled=busy&&!waiting&&!open;
+  mb.setAttribute("aria-label",labelTxt);mb.disabled=busy&&!waiting&&!open;
   if(!mb.disabled&&!wasEn) enT0=amb;
   wasEn=!mb.disabled;
-  $("backBtn").hidden=false;$("backBtn").title=ui.back;$("backBtn").setAttribute("aria-label",ui.back);
   stageFit();
 }
 function applyLanguage(){
