@@ -386,6 +386,7 @@ function oliveVase(parent) {
   );
   const pos = body.geometry.attributes.position,
     uv = body.geometry.attributes.uv;
+  const glaze = new Float32Array(pos.count*3);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
       y = pos.getY(i),
@@ -395,7 +396,14 @@ function oliveVase(parent) {
     const wobble = 1 + throwingRings + 0.006 * Math.sin(3 * a + y * 25) + 0.003 * Math.cos(5 * a - y * 14);
     pos.setXYZ(i, x * wobble, y, z * wobble);
     uv.setXY(i, uv.getX(i), 0.18 + y / 0.2);
+    // The recessed foot and inner lip receive little reflected light.
+    const foot = THREE.MathUtils.smoothstep(y, .001, .026);
+    const rim = y > .081 && Math.hypot(x,z)<.021 ? .46 : 1;
+    const bounce = rim * (.38 + .62 * foot);
+    glaze.set([bounce, bounce * (.92 + .08 * foot), bounce * (.85 + .15 * foot)], i * 3);
   }
+  clay.vertexColors = true;
+  body.geometry.setAttribute('color', new THREE.BufferAttribute(glaze,3));
   body.geometry.computeVertexNormals();
   const interior = mesh(parent, new THREE.CircleGeometry(0.024, 40), material(0x4c4032, 0.94), 0, 0.081);
   interior.rotation.x = -Math.PI / 2;
@@ -414,18 +422,18 @@ export function createWritingDesk(scene, pmrem) {
   woodMap.wrapS = woodMap.wrapT = THREE.RepeatWrapping;
   woodMap.center.set(0.5, 0.5);
   woodMap.rotation = Math.PI / 2;
-  woodMap.repeat.set(0.83, 1.9);
+  woodMap.repeat.set(1.48, 2.35);
   woodMap.anisotropy = 8;
   const reflections = windowReflections(pmrem);
   const walnut = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(1.72, 2.78, 2.34),
+    color: new THREE.Color(1.46, 2.45, 2.12),
     roughness: 0.49,
     clearcoat: 0.3,
     clearcoatRoughness: 0.31,
     specularIntensity: 0.18,
     map: woodMap,
     bumpMap: woodMap,
-    bumpScale: 0.0001,
+    bumpScale: 0.000035,
     envMapIntensity: 0.21,
   });
   // Diffuse light bounced by the shade and plaster. Project it in tabletop
@@ -434,7 +442,9 @@ export function createWritingDesk(scene, pmrem) {
     const dx = (x / 255 - 0.5) * 1.91;
     const dz = (y / 127) * 0.77 - 0.18;
     const falloff = Math.exp(-((dx / 0.164) ** 2 + (dz / 0.33) ** 2) / 2);
-    return [248 * falloff, 214 * falloff, 167 * falloff];
+    // A soft band of indirect window light grazes the wood near the sill.
+    const edge = Math.exp(-((dz+.09)**2)/.026);
+    return [238*falloff+22*edge, 204*falloff+19*edge, 153*falloff+15*edge];
   });
   bouncedLight.channel = 1;
   const top = new RoundedBoxGeometry(1.91, 0.041, 0.77, 3, 0.004);
@@ -500,6 +510,13 @@ export function createWritingDesk(scene, pmrem) {
   oliveVase(vase);
   const wifi = group('Ceramic white Wi-Fi router', 0.115);
   const routerSignal = buildRouter(wifi, brass);
+  // A recessed cable entry at the back edge of the desk. The stepped rim
+  // surrounds the actual cord so it stays seated on narrow windows too.
+  const outlet = turned(desk, [
+    [.013,0], [.013,.001], [.012,.002], [.005,.002], [.004,.001], [.004,0],
+  ], material(0x897562,.43,{metalness:.62}),0,0,0,24);
+  outlet.rotation.x=Math.PI/2;
+  const feed=V(0,0,0);
   const notebook = group('Reading glasses', 0.253);
   notebook.rotation.y = -.23;
   readingGlasses(notebook, brass, reflections);
@@ -508,9 +525,10 @@ export function createWritingDesk(scene, pmrem) {
   const plaster = surface(1024, 256, (x, y, rand) => {
     const t = y / 255,
       strip = Math.exp(-t * 8),
-      side = (x / 1023 - 0.28) * 3.7;
+      side = (x / 1023 - 0.32) * 4.5;
     const pool = Math.exp(-side * side * 3.6 - (t - 0.47) ** 2 * 4.1);
-    const n = (rand() - 0.5) * 9 + 1.6 * Math.sin(x * 0.18 + y * 0.31);
+    const n = (rand() - 0.5) * 11 + 1.6 * Math.sin(x * 0.18 + y * 0.31)
+      - 39 * Math.exp((t - 1) * 26);
     return [184 + 41 * strip + 26 * pool + n, 151 + 29 * strip + 7 * pool + n, 122 + 5 * strip - 10 * pool + n];
   });
   const spill = surface(16, 128, (x, y) => {
@@ -519,7 +537,7 @@ export function createWritingDesk(scene, pmrem) {
   });
   const wall = mesh(
     desk,
-    new THREE.PlaneGeometry(1.91, 0.252),
+    new THREE.PlaneGeometry(2.32, 0.252),
     material(0xffffff, 0.94, {
       map: plaster,
       bumpMap: plaster,
@@ -599,6 +617,17 @@ export function createWritingDesk(scene, pmrem) {
         prop.position.x = x * spread;
         prop.scale.setScalar(size);
       }
+      let lo=0,hi=1;
+      for(let i=0;i<13;i++) {
+        const u=(lo+hi)/2;
+        routerSignal.cable.getPointAt(u,feed);
+        if (wifi.position.z+feed.z*size > wall.position.z) lo=u;
+        else hi=u;
+      }
+      routerSignal.wallU=lo;
+      routerSignal.cable.getPointAt(lo,feed);
+      outlet.position.set(wifi.position.x+feed.x*size,feed.y*size,wall.position.z+.0001);
+      outlet.scale.setScalar(size);
       lampLight.width = 0.143 * size;
       lampLight.height = 0.131 * size;
       bouncedLight.offset.x = -(taskLamp.position.x + 0.151 * size) / 1.91;

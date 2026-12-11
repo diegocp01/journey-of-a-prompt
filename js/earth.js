@@ -64,10 +64,13 @@ export function addEarth(globe, radius) {
       vec3 color = mix(albedo*.065 + cities, lit + vec3(.47,.57,.68)*glint, day);
       float rim = pow(1.-clamp(dot(v,n),0.,1.), 3.4);
       color += vec3(.038,.19,.48)*rim*(.15+.85*day);
-      float density = smoothstep(.12,.91,texture2D(relief,geoUV,.5).b);
+      // Read cloud cover from the existing surface sample. The offset
+      // sample already used for ground shadows gives a sunlit edge.
+      float density = smoothstep(.17,.92,terrain.b);
       float daylight = smoothstep(-.18,.58,dot(n,sunward));
       vec3 cloud = mix(vec3(.035,.052,.092),vec3(.82,.88,.97),daylight);
-      gl_FragColor=vec4(mix(color,cloud,density*.88),1.);
+      cloud *= .87 + .22 * clamp(terrain.b-cover+.34,0.,1.);
+      gl_FragColor=vec4(mix(color,cloud,density*.70),1.);
     }`,
   );
   shell(

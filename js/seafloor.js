@@ -3,7 +3,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createBenthicOctopuses } from './deep-sea-octopus.js';
 import { createOceanFish } from './ocean-fish.js';
 import { createBenthicSkates } from './benthic-skate.js';
-import { addCaustics } from './caustics.js';
 
 const TAU = Math.PI * 2;
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -41,7 +40,7 @@ function sediment(scene) {
     pos.setXYZ(i, x, bedHeight(x, z), z);
     uv.setXY(i, (x + 0.07 * Math.sin(0.4 * z)) / 2.15, z / 2.15);
     const patch = 0.86 + 0.08 * Math.sin(x * 0.42 + z * 0.33) + 0.06 * Math.sin(z * 0.91 - x * 0.15);
-    const trench = 0.7 + 0.3 * smooth(cableDistance(x, z), 0.1, 0.48);
+    const trench = 0.47 + 0.53 * smooth(cableDistance(x, z), 0.1, 0.72);
     colors.push(patch * trench, patch * trench, patch * trench);
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -76,14 +75,17 @@ function sediment(scene) {
       `#include <map_fragment>
       float silt=dot(diffuseColor.rgb,vec3(.30,.59,.11));
       diffuseColor.rgb=mix(vec3(silt*.83,silt*1.06,silt*1.08),diffuseColor.rgb,.32);
+      // The three cables rest on the sediment. A narrow, continuous
+      // contact shadow follows their centerlines without a shadow atlas.
+      float side=7.*(.15+.85*sin(3.14159265*(bedPoint.x-130.)/120.));
+      float dist=min(abs(bedPoint.y),abs(abs(bedPoint.y)-side));
+      diffuseColor.rgb*=.18+.82*smoothstep(.08,.33,dist);
       float flow=bedPoint.x*17.+bedPoint.y*5.2+2.35*sin(bedPoint.y*.85+bedPoint.x*.22)+1.7*sin(bedPoint.x*.72-bedPoint.y*.94);
       float drift=.5+.5*sin(bedPoint.x*.48+bedPoint.y*.91+sin(bedPoint.x*.19));
       float ripple=sin(flow)*.64+sin(2.*flow-.55)*.23;
       diffuseColor.rgb*=1.+(.025+.16*drift)*ripple*(1.-smoothstep(.8,2.6,fwidth(flow)));`,
     );
   };
-  /* sunlight through the waves draws a moving net of light on the sand */
-  addCaustics(material, { scale: 0.42, strength: 1.1, color: 0xa8dcff });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   mesh.name = 'Sediment and cable beds';
@@ -277,7 +279,7 @@ function sponge() {
         (0.067 + 0.112 * t ** 1.4 + 0.013 * Math.sin(t * 9)) * (1 + 0.085 * Math.cos(6 * a + t * 4)) * lipWeight;
       pos.push(0.069 * t * t + Math.cos(a) * r, t * 0.53 + 0.024 * t * t * Math.sin(a * 3 + 0.6), Math.sin(a) * r);
       uv.push(j / n, t);
-      const tint = inner ? 0.24 + 0.61 * t * t : 0.72 + 0.28 * t;
+      const tint = inner ? 0.12 + 0.67 * t * t : 0.17 + 0.75 * Math.sqrt(t);
       colors.push(tint, tint * 0.98, tint * 0.93);
       if (k < rows + 7 && j < n) {
         const i = k * (n + 1) + j;
@@ -493,7 +495,6 @@ export function createOceanHabitat(scene, random, instances, glow) {
     diffuseColor.rgb=mix(vec3(mineral*.68,mineral*.83,mineral*.83),diffuseColor.rgb,.20);`,
     );
   };
-  addCaustics(rockMat, { scale: 0.42, strength: 0.6 });
   const rocks = [[], [], []],
     cups = [],
     pens = [],
@@ -533,6 +534,7 @@ export function createOceanHabitat(scene, random, instances, glow) {
     const count = 2 + Math.floor(random() * 4);
     for (let j = 0; j < count; j++) {
       const p = place(x + (random() - 0.5) * 0.47, z + (random() - 0.5) * 0.41, 0.34 + random() * 0.8);
+      contact.push({ ...p, y:p.y+.01, sx:p.s*.54, sz:p.s*.53, sy:1 });
       cups.push({ ...p, rx: (random() - 0.5) * 0.24, rz: (random() - 0.5) * 0.26 });
     }
     if (i % 2 === 0) pens.push({ ...place(x + 0.58, z - 0.22, 0.64 + random() * 0.68), rz: (random() - 0.5) * 0.3 });
@@ -615,7 +617,7 @@ export function createOceanHabitat(scene, random, instances, glow) {
     new THREE.MeshBasicMaterial({
       color: 0x152d2b,
       map: glow,
-      opacity: 0.46,
+      opacity: 0.69,
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
@@ -642,7 +644,7 @@ export function createOceanHabitat(scene, random, instances, glow) {
       map: glow,
       color: 0xb7d5d4,
       size: 0.036,
-      opacity: 0.54,
+      opacity: 0.66,
       transparent: true,
       depthWrite: false,
     });
@@ -657,12 +659,13 @@ export function createOceanHabitat(scene, random, instances, glow) {
   };
   const snow = new THREE.Points(g, snowMaterial);
   fishRoot.add(snow);
-  return (t, cameraX) => {
+  return (t, camera) => {
+    const cameraX = camera.position.x;
     bed.visible = cameraX > 90 && cameraX < 295;
     root.visible = fishRoot.visible = cameraX > 110 && cameraX < 270;
     if (fishRoot.visible) {
       for (const band of bands) band.group.visible = Math.abs(band.x - cameraX) < 47;
-      swim(t, cameraX);
+      swim(t, camera);
       glide(t, cameraX);
       updateOctopuses(t);
       time.value = t;

@@ -76,7 +76,13 @@ export function oliveBranches(vase, leafMap, random) {
           .addScaledVector(up, half * camber);
         positions.push(p.x, p.y, p.z);
         uvs.push(0.5 + u * 0.5, t);
-        tints.push(tone, tone * (young ? 1.01 : 0.98), tone * (young ? 0.83 : 0.96));
+        // Deep leaves see less of the window. Bake the occlusion and
+        // narrow midrib directly into the blade's existing vertex colours.
+        const height = THREE.MathUtils.smoothstep(p.y, .105, .217);
+        const exposure = .54 + .32 * height + .14 * Math.min(1, Math.abs(p.x) / .096);
+        const vein = u === 0 ? 1.14 : 1;
+        const shade = tone * exposure * vein * (.78 + .22 * t);
+        tints.push(shade, shade * (young ? 1.02 : .99), shade * (young ? .76 : .91));
         if (j < rows && k + 1 < cross.length) {
           const a = first + j * cross.length + k,
             b = a + cross.length;
@@ -167,7 +173,7 @@ export function oliveBranches(vase, leafMap, random) {
   const upper = new THREE.MeshPhysicalMaterial({
     map: leafMap,
     vertexColors: true,
-    roughness: 0.52,
+    roughness: 0.61,
     clearcoat: 0.14,
     clearcoatRoughness: 0.43,
     specularIntensity: 0.54,
@@ -179,7 +185,7 @@ export function oliveBranches(vase, leafMap, random) {
   const undersides = new THREE.Mesh(
     geo,
     new THREE.MeshStandardMaterial({
-      color: 0x778065,
+      color: 0x788364,
       bumpMap: leafMap,
       bumpScale: 0.00008,
       roughness: 0.86,

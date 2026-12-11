@@ -14,7 +14,12 @@ function sectionGround(root) {
   const sample = new THREE.Color();
   function vertex(x, y, z, tint, shade) {
     layers.push(x, y, z);
-    sample.setHex(tint).multiplyScalar(shade);
+    // Direction-independent contact shading remains in place as the model turns.
+    const foot = (cx, cz, rx, rz) => Math.exp(-(((x-cx)/rx)**2 + ((z-cz)/rz)**2));
+    const occlusion = y < -0.08 ? 0 : 0.66 * foot(-6.26, 0, 1.55, 0.95)
+      + 0.65 * foot(-3.83, 0.98, 0.98, 0.52) + 0.39 * foot(-2.4, 0, 0.86, 0.86)
+      + 0.8 * foot(6.3, 0, 2.34, 1.95);
+    sample.setHex(tint).multiplyScalar(shade * (1-occlusion));
     color.push(sample.r, sample.g, sample.b);
   }
   function quad(a, b, c, d, tint, shade) {
@@ -43,11 +48,11 @@ function sectionGround(root) {
         [x, z],
       ];
       const h = depth((x + x1) / 2, (z + z1) / 2),
-        tint = h < -0.16 ? 0x5c9b9b : h < -0.03 ? 0xb9b493 : 0x949577;
+        tint = h < -0.16 ? 0x035567 : h < -0.03 ? 0xd6af79 : 0x828456;
       quad(
         ...pts.map(([a, b]) => [a, depth(a, b), b]),
         tint,
-        pts.map(([a, b]) => 0.95 + 0.05 * Math.sin(a * 3.2 + b * 0.6) * Math.cos(b * 6.1 + a * 1.9)),
+        pts.map(([a, b]) => 0.86 + 0.14 * Math.sin(a * 5.2 + b * 0.6) * Math.cos(b * 9.1 + a * 1.9) + 0.08 * Math.sin(41*a + b*33)),
       );
     }
   for (const z of [-1.72, 1.72])
@@ -102,12 +107,12 @@ function sectionGround(root) {
   const sea = new THREE.Mesh(
     water,
     new THREE.MeshPhysicalMaterial({
-      color: 0x41999c,
+      color: 0x016683,
       roughness: 0.25,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.68,
       depthWrite: false,
-      clearcoat: 0.45,
+      clearcoat: 0.23,
     }),
   );
   root.add(sea);
@@ -128,7 +133,7 @@ function sectionGround(root) {
     new THREE.Mesh(
       face,
       new THREE.MeshStandardMaterial({
-        color: 0x257980,
+        color: 0x015676,
         transparent: true,
         opacity: 0.48,
         depthWrite: false,
