@@ -26,22 +26,28 @@ export function createIntro(scene, glow, copy) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
   };
 
-  /* a dark glossy floor with a faint grid, fading into the background */
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(46, 72), mat(0x0a1024, {r: .32, m: .65, env: .9}));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; root.add(floor);
-  floor.position.y = -.675;
-  const falloff = canvasTex(128,128,(g,w,h)=>{
-    const a=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
-    a.addColorStop(0,'white');a.addColorStop(.28,'#f5f5f5');a.addColorStop(.64,'#444');a.addColorStop(1,'black');
-    g.fillStyle=a;g.fillRect(0,0,w,h);
+  // Bake the soft footprint and the two pools of reflected light into the same
+  // 128² floor texture. Its transparent perimeter blends into the studio sweep.
+  const floorMap = canvasTex(128,128,(g,w,h)=>{
+    const pool = (x,y,rx,ry,core,edge) => {
+      g.save(); g.translate(x,y); g.scale(rx,ry);
+      const gradient = g.createRadialGradient(0,0,0,0,0,1);
+      gradient.addColorStop(0,core); gradient.addColorStop(1,edge);
+      g.fillStyle=gradient; g.fillRect(-1,-1,2,2); g.restore();
+    };
+    pool(w/2,h/2,65,62,'#060f20','#08152800');
+    pool(41,72,31,23,'#aa713755','#aa713700');
+    pool(91,74,24,22,'#268dcb77','#268dcb00');
+    g.filter='blur(2px)'; g.fillStyle='#010715e8'; g.fillRect(28,51,73,26);
   });
-  falloff.colorSpace=THREE.NoColorSpace;
-  floor.material.alphaMap=falloff;floor.material.transparent=true;floor.material.depthWrite=false;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(28,18),
+    new THREE.MeshBasicMaterial({map:floorMap,transparent:true,depthWrite:false}));
+  floor.rotation.x=-Math.PI/2; floor.position.y=-.675;root.add(floor);
 
   /* ---- the phone ---- */
   const phone = new THREE.Group();
   phone.position.set(-6.3, 2.05, 0); phone.rotation.set(-.08, .5, .04); root.add(phone);
-  add(new THREE.Mesh(new RoundedBoxGeometry(1.6, 3.2, .2, 5, .12), mat(0x16181d, {r: .25, m: .9, env: 1.3})), 0, 0, 0, phone);
+  add(new THREE.Mesh(new RoundedBoxGeometry(1.6, 3.2, .2, 4, .12), mat(0x16181d, {r: .25, m: .9, env: 1.3})), 0, 0, 0, phone);
   const screenTex=canvasTex(phoneLayout.width,phoneLayout.height,()=>{});
   function setLanguage(ui) {
     const c=screenTex.image,g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
@@ -57,9 +63,17 @@ export function createIntro(scene, glow, copy) {
   /* ---- the cell tower, with radio rings spreading from its top ---- */
   const steel = mat(0x9aa3b0, {r: .4, m: .8, env: 1.1}), tower = new THREE.Group();
   tower.position.set(-2.4, 0, 0); root.add(tower);
-  const beam = (a, b, r) => {
-    const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), steel);
-    m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); m.castShadow = true; tower.add(m);
+  // All truss members are copies of one hexagonal bar, with a different length and pose.
+  const bars = new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,6),steel,36);
+  bars.castShadow=true;tower.add(bars);
+  const pose=new THREE.Object3D();
+  let bar=0;
+  const beam = (a,b,r) => {
+    const d=b.clone().sub(a);
+    pose.position.copy(a).addScaledVector(d,.5);
+    pose.scale.set(r,d.length(),r);
+    pose.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());
+    pose.updateMatrix();bars.setMatrixAt(bar++,pose.matrix);
   };
   const half = h => .62 - .5 * h / 3.7, corner = (h, i) => V([1, 1, -1, -1][i] * half(h), h, [1, -1, -1, 1][i] * half(h));
   for (let i = 0; i < 4; i++) {
@@ -79,11 +93,20 @@ export function createIntro(scene, glow, copy) {
   dc.position.set(6.3, 0, 0); root.add(dc);
   add(new THREE.Mesh(new RoundedBoxGeometry(3.6, 2.4, 2.8, 3, .06), mat(0x182036, {r: .45, m: .5, env: 1})), 0, 1.2, 0, dc);
   const rackTex = canvasTex(256, 128, (g, w, h) => {
-    g.fillStyle = '#0c1222'; g.fillRect(0, 0, w, h);
-    for (let x = 0; x < 8; x++) for (let y = 0; y < 7; y++) {
-      const r = Math.sin(x * 12.9 + y * 78.2) * 43758.5; const k = r - Math.floor(r);
-      g.fillStyle = k < .16 ? '#ffb84a' : k < .7 ? '#35d6ff' : '#17233f';
-      g.fillRect(14 + x * 29, 12 + y * 15, 20, 5);
+    g.fillStyle='#050f1a';g.fillRect(0,0,w,h);
+    for(let rack=0;rack<6;rack++) {
+      const x=5+41*rack;
+      g.fillStyle='#354655';g.fillRect(x,3,1,122);
+      for(let unit=0;unit<10;unit++) {
+        const y=7+unit*11;
+        g.fillStyle='#243645';g.fillRect(x+3,y,35,9);
+        g.fillStyle='#081220';g.fillRect(x+5,y+1,31,6);
+        g.fillStyle='#475563';
+        for(let k=0;k<8;k++) g.fillRect(x+6+k*2,y+2,1,5);
+        g.fillStyle=(rack+unit*3)%7 ? '#62dbff' : '#ffb450';
+        g.fillRect(x+31,y+3,3,3);
+        if((rack+unit)%4) g.fillRect(x+26,y+3,2,3);
+      }
     }
   });
   const racks = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.55), new THREE.MeshBasicMaterial({map: rackTex, toneMapped: false}));
@@ -95,7 +118,7 @@ export function createIntro(scene, glow, copy) {
   [[0, 1.0, .46], [0, 1.0, -.46]].forEach(([x, y, z]) => add(new THREE.Mesh(new THREE.BoxGeometry(.05, 1.0, .05), cyan), -1.82 + x, y - .5, z, dc));
   add(new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .97), cyan), -1.82, 1.0, 0, dc);
   [[-.9, -.6], [.2, .5], [1.1, -.5]].forEach(([x, z]) => add(new THREE.Mesh(new THREE.BoxGeometry(.7, .32, .7), mat(0x3a4560, {r: .5, m: .5})), x, 2.56, z, dc));
-  const dcLight = new THREE.PointLight(0x35d6ff, 6, 10, 2); dcLight.position.set(5.2, 2.4, 2.4); root.add(dcLight);
+  const dcLight = new THREE.PointLight(0x6bceff, 6, 10, 2); dcLight.position.set(5.2, 2.4, 2.4); root.add(dcLight);
 
   detailMiniatures(root, phone, tower, dc);
   const rockShip = cableShip(root);
@@ -120,16 +143,21 @@ export function createIntro(scene, glow, copy) {
 
   // The guide invites the viewer to follow an envelope along this path.
   const paper=canvasTex(160,108,(g,w,h)=>{
-    g.fillStyle="#fff3d4";g.fillRect(4,4,w-8,h-8);
-    g.strokeStyle="#875b2a";g.lineWidth=7;g.strokeRect(4,4,w-8,h-8);
-    g.beginPath();g.moveTo(6,7);g.lineTo(w/2,h*.62);g.lineTo(w-6,7);g.stroke();
+    const paper=g.createLinearGradient(0,0,0,h);
+    paper.addColorStop(0,'#ffeab4');paper.addColorStop(.56,'#e0af56');paper.addColorStop(1,'#ffe3a8');
+    g.fillStyle=paper;g.beginPath();g.roundRect(3,3,w-6,h-6,8);g.fill();
+    g.fillStyle='#fff3d4';g.shadowColor='#693613';g.shadowBlur=6;g.shadowOffsetY=4;
+    g.beginPath();g.moveTo(4,6);g.lineTo(w/2,h*.61);g.lineTo(w-4,6);g.closePath();g.fill();
   });
   const letter=new THREE.Sprite(new THREE.SpriteMaterial({map:paper,transparent:true,depthWrite:false,toneMapped:false}));
   letter.scale.set(1.12,.76,1);root.add(letter);
   function tick(t) {
     rockShip(t);
-    path.getPointAt((t*.085+.08)%1,letter.position);
-    letter.position.y+=.4;letter.position.z+=.25;
+    const progress=(t*.085+.08)%1;
+    path.getPointAt(progress,letter.position);
+    letter.position.y+=.56;letter.position.z+=.32;
+    // Taper at departure and arrival to avoid a visible teleport on the loop.
+    letter.material.opacity=THREE.MathUtils.smoothstep(Math.min(progress,1-progress),0,.055);
     /* packets of gold light leave the phone one after another; blue ones come back */
     const a = out.geometry.attributes.position, b = back.geometry.attributes.position;
     for (let i = 0; i < a.count; i++) {

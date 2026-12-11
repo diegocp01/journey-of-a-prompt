@@ -47,8 +47,9 @@ function shell(rings) {
 
 export function buildRouter(parent, brass) {
   const satin = new THREE.MeshPhysicalMaterial({
-    color: 0xeddbc5,
-    roughness: 0.38,
+    color: 0xf1e1d0,
+    vertexColors: true,
+    roughness: 0.46,
     clearcoat: 0.19,
     clearcoatRoughness: 0.3,
     specularIntensity: 0.64,
@@ -68,6 +69,21 @@ export function buildRouter(parent, brass) {
   function part(g, mat, x = 0, y = 0, z = 0) {
     const shape = g.index ? g.toNonIndexed() : g;
     shape.translate(x, y, z);
+    // Shade the seam, vent interiors and antenna collars once. These parts
+    // are merged with the cover so they share its draw call and material.
+    if (mat === satin) {
+      const {position, normal} = shape.attributes;
+      const tint = new Float32Array(position.count*3);
+      for (let i = 0; i < position.count; i++) {
+        const x = Math.abs(position.getX(i)), y = position.getY(i), z = position.getZ(i);
+        const vent = z < -.016 && x < .047 && y > .043 && Math.abs(normal.getY(i)) < .2;
+        const collar = y > .043 && y < .05 && Math.hypot(x-.083,z+.0285)<.009;
+        const bounce = THREE.MathUtils.smoothstep(y,.011,.041);
+        const light = vent ? .095 : collar ? .63 : .59 + .41 * bounce;
+        tint.set([light,light*(.96+.04*bounce),light*(.9+.1*bounce)], i*3);
+      }
+      shape.setAttribute('color',new THREE.BufferAttribute(tint,3));
+    }
     if (!byMaterial.has(mat)) byMaterial.set(mat, []);
     byMaterial.get(mat).push(shape);
     if (shape !== g) g.dispose();
@@ -104,6 +120,9 @@ export function buildRouter(parent, brass) {
     [0.204, 0.093, 0.017, 0.0116],
     [0.211, 0.099, 0.018, 0.0128],
     [0.214, 0.101, 0.019, 0.0158],
+    [0.214, 0.101, 0.019, 0.0171],
+    [0.2128, 0.0998, 0.0184, 0.0175],
+    [0.214, 0.101, 0.019, 0.0181],
     [0.2145, 0.1015, 0.019, 0.0265],
     [0.214, 0.101, 0.019, 0.03],
     [0.212, 0.099, 0.019, 0.032],
@@ -119,7 +138,7 @@ export function buildRouter(parent, brass) {
     const x = i * 0.0063,
       cy = 0.025,
       h = 0.0042,
-      a = 0.00068,
+      a = 0.00084,
       cut = new THREE.Path();
     cut.absarc(x, cy + h, a, 0, Math.PI);
     cut.absarc(x, cy - h, a, Math.PI, 2 * Math.PI);

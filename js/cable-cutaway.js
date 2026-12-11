@@ -55,11 +55,22 @@ const grainNormal = (seed, k = 0.35) => {
 
 /* a hollow layer along +x: its outer skin and its front face (the ring you see at the cut) */
 function layerGeometry(rOut, rIn, segs = 72) {
-  const side = new THREE.CylinderGeometry(rOut, rOut, BACK, segs, 1, true);
+  const side = new THREE.CylinderGeometry(rOut, rOut, BACK, segs, 4, true);
   side.rotateZ(-Math.PI / 2); side.translate(-BACK / 2, 0, 0);
-  const face = new THREE.RingGeometry(rIn, rOut, segs, 1);
+  const face = new THREE.RingGeometry(rIn, rOut, segs, 4);
   face.rotateY(Math.PI / 2);
-  /* the ring's own texture coordinates are flat; keep both parts compatible for merging */
+  // Bake contact darkening inside the nested sleeves and on the cut edges.
+  // A few extra rings replace a full-screen ambient occlusion pass.
+  for (const g of [side, face]) {
+    const p = g.attributes.position, colors = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const t = (Math.hypot(p.getY(i), p.getZ(i)) - rIn) / (rOut - rIn);
+      const shade = g === side ? 1 - 0.42 * Math.min(1, -p.getX(i) / 1.5)
+        : 0.54 + 0.43 * Math.sin(Math.PI * t * 0.8);
+      colors.fill(shade, i*3, i*3+3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  }
   return mergeGeometries([side.toNonIndexed(), face.toNonIndexed()]);
 }
 /* round wires laid side by side in a ring, each with a flat cut end */
@@ -76,9 +87,9 @@ function wireRing(count, ringR, wireR, mat, phase = 0) {
 }
 
 /* a smooth boulder: a ball pushed in and out by layered noise, then flattened onto the sand */
-function boulder(r, seed) {
+function boulder(r, seed, detail=5) {
   const rr = rng(seed), v = V(0, 0, 0);
-  let g = new THREE.IcosahedronGeometry(1, 5);
+  let g = new THREE.IcosahedronGeometry(1, detail);
   g.deleteAttribute('normal'); g.deleteAttribute('uv');
   g = mergeVertices(g);                       /* shared corners, so the surface shades smooth */
   const p = g.attributes.position, uv = new Float32Array(p.count * 2);
@@ -108,7 +119,7 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
   {
     const c = document.createElement('canvas'); c.width = 4; c.height = 256;
     const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
-    [[0, '#04163d'], [0.3, '#0b2f6b'], [0.47, '#1f5795'], [0.53, '#2a649f'], [1, '#2a5f98']].forEach(([t, col]) => gr.addColorStop(t, col));
+    [[0, '#2a7792'], [0.3, '#154961'], [0.47, '#082a42'], [0.53, '#082a42'], [1, '#07192b']].forEach(([t, col]) => gr.addColorStop(t, col));
     g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const dome = new THREE.Mesh(new THREE.SphereGeometry(140, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false }));
@@ -123,14 +134,14 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
   };
   const cableZ = (x) => (x > -7 ? 0 : -1.4 * Math.sin((x + 7) * 0.12) - 0.4 * Math.sin((x + 7) * 0.31));
   {
-    const g = new THREE.PlaneGeometry(170, 170, 220, 220);
+    const g = new THREE.PlaneGeometry(108, 108, 144, 144);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) p.setY(i, sandH(p.getX(i), p.getZ(i)));
     g.computeVertexNormals();
     const tl = new THREE.TextureLoader(), load = (f, color) => {
       const t = tl.load(new URL('../assets/ocean/' + f, import.meta.url).href, onTextureLoaded);
-      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(52, 52); t.anisotropy = 8;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(33, 33); t.anisotropy = 8;
       if (color) t.colorSpace = THREE.SRGBColorSpace;
       return t;
     };
@@ -149,13 +160,13 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
 
   /* ---------- rocks: smooth boulders half sunk in the sand, and pebbles ---------- */
   {
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x3d5378, roughness: 0.88, envMapIntensity: 0.4, normalMap: grainNormal(3, 0.5), normalScale: new THREE.Vector2(0.6, 0.6) });
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x3a4e58, roughness: 0.93, envMapIntensity: 0.4, normalMap: grainNormal(3, 0.5), normalScale: new THREE.Vector2(0.6, 0.6) });
     addCaustics(rockMat, { scale: 0.62, strength: 0.5 });
     [[-6.5, -5.2, 2.1, 1], [-9.6, -4.1, 1.15, 2], [-4.2, -6.4, 0.8, 3], [3.6, -7.5, 2.6, 4], [6.8, -4.6, 1.1, 5], [-15, 4.5, 2.4, 6], [9.5, 3.2, 1.6, 7], [-22, -9, 3.4, 8], [16, -11, 3, 9], [1.2, -3.6, 0.42, 10], [-2.8, 2.6, 0.3, 11]].forEach(([x, z, r, s]) => {
       const m = new THREE.Mesh(boulder(r, s), rockMat);
       m.position.set(x, sandH(x, z) - r * 0.12, z); m.rotation.y = R() * TAU; m.castShadow = m.receiveShadow = true; root.add(m);
     });
-    const peb = new THREE.InstancedMesh(boulder(1, 99), rockMat, 70), d = new THREE.Object3D();
+    const peb = new THREE.InstancedMesh(boulder(1, 99, 2), rockMat, 70), d = new THREE.Object3D();
     for (let i = 0; i < 70; i++) {
       const x = -26 + R() * 44, z = -12 + R() * 22;
       if (Math.abs(z - cableZ(x)) < 0.8) { d.scale.setScalar(0.0001); }
@@ -167,9 +178,9 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
 
   /* ---------- the cable's outside: red ribbed plastic, lying on the sand and rising to the cut ---------- */
   const RJ = 0.5;
-  const jacketColor = 0xd52725;
+  const jacketColor = 0xaf1b16;
   const jacketMat = new THREE.MeshPhysicalMaterial({
-    color: jacketColor, roughness: 0.42, metalness: 0.05, clearcoat: 0.55, clearcoatRoughness: 0.32,
+    color: jacketColor, roughness: 0.42, metalness: 0.05, clearcoat: 0.27, clearcoatRoughness: 0.48,
     normalMap: ribNormal(1), normalScale: new THREE.Vector2(0.55, 0.55), envMapIntensity: 0.9,
   });
   addCaustics(jacketMat, { scale: 0.62, strength: 0.6 });
@@ -178,15 +189,22 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
     for (let x = -BACK - 5; x > -90; x -= 3.5) pts.push(V(x, sandH(x, cableZ(x)) + RJ * 0.82, cableZ(x)));
     const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.3);
     const len = curve.getLength();
-    const g = new THREE.TubeGeometry(curve, 900, RJ, 48, false);
+    const g = new THREE.TubeGeometry(curve, 300, RJ, 48, false);
     jacketMat.normalMap.repeat.set(len / 0.028, 1);
     const m = new THREE.Mesh(g, jacketMat); m.castShadow = m.receiveShadow = true; root.add(m);
   }
 
   /* ---------- the inside, layer by layer (each slides out on its own) ---------- */
-  const layerMat = (o) => new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, envMapIntensity: 1, ...o });
+  const layerMat = (o) => new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, envMapIntensity: .8, ...o });
   const parts = [];
-  const add = (mesh, out, start) => { const g = new THREE.Group(); g.add(mesh); g.position.y = H; root.add(g); parts.push({ g, out, start }); mesh.castShadow = true; return g; };
+  const add = (mesh, out, start) => {
+    if (mesh.geometry?.attributes.color) mesh.material.vertexColors = true;
+    const g = new THREE.Group();
+    g.add(mesh); g.position.y = H; root.add(g);
+    parts.push({ g, out, start });
+    mesh.castShadow = true;
+    return g;
+  };
   /* the cut face of the jacket: the same red polymer exposed at the cut */
   {
     const face = new THREE.Mesh(new THREE.RingGeometry(0.455, RJ, 72, 1), layerMat({ color: jacketColor, roughness: 0.35, clearcoat: 0.6 }));
@@ -199,19 +217,19 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
     g.add(wireRing(30, 0.405, 0.041, layerMat({ color: 0x5b6878, metalness: 0.85, roughness: 0.32 })));
   }
   const sheath = add(new THREE.Mesh(layerGeometry(0.36, 0.335), layerMat({ color: 0x0d0f14, roughness: 0.38, clearcoat: 0.4 })), 0.14, 0);
-  const insul = add(new THREE.Mesh(layerGeometry(0.335, 0.2), layerMat({ color: 0xc9ced6, roughness: 0.82, normalMap: grainNormal(5, 0.45), normalScale: new THREE.Vector2(0.5, 0.5), sheen: 0.4, sheenColor: 0xffffff })), 1.05, 0.08);
-  const copper = add(new THREE.Mesh(layerGeometry(0.2, 0.168), layerMat({ color: 0xd08a5e, metalness: 1, roughness: 0.27 })), 1.42, 0.24);
+  const insul = add(new THREE.Mesh(layerGeometry(0.335, 0.2), layerMat({ color: 0xd9d4c3, roughness: 0.68, normalMap: grainNormal(5, 0.25), normalScale: new THREE.Vector2(0.35, 0.35) })), 1.05, 0.08);
+  const copper = add(new THREE.Mesh(layerGeometry(0.2, 0.168), layerMat({ color: 0xee995b, metalness: 0.94, roughness: 0.25 })), 1.42, 0.24);
   {
-    const steel = layerMat({ color: 0xdfe5ee, metalness: 1, roughness: 0.16 });
+    const steel = layerMat({ color: 0xb5c4d3, metalness: 0.93, roughness: 0.27 });
     const holder = new THREE.Group();
     holder.add(wireRing(14, 0.137, 0.029, steel), wireRing(8, 0.083, 0.027, steel, 0.2));
     /* the thin metal band that holds the strength wires together */
     const band = new THREE.Mesh(layerGeometry(0.168, 0.164), layerMat({ color: 0xb7bfca, metalness: 1, roughness: 0.22 }));
-    band.position.x = -0.32; holder.add(band);
+    band.material.vertexColors = true; band.position.x = -0.32; holder.add(band);
     add(holder, 1.98, 0.4);
   }
   /* the blue tube full of gel that keeps water away from the glass */
-  const tube = add(new THREE.Mesh(layerGeometry(0.052, 0.014, 40), layerMat({ color: 0x1f56ff, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2 })), 2.42, 0.56);
+  const tube = add(new THREE.Mesh(layerGeometry(0.052, 0.014, 40), layerMat({ color: 0x184dbe, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2 })), 2.42, 0.56);
 
   /* ---------- the glass threads: they leave the tube as a bundle and fan out a little ---------- */
   const FIB = 8, fibreCurves = [];
@@ -236,7 +254,7 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
   const glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0x36ff74, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   glowS.scale.set(0.11, 0.11, 1); fibreGroup.add(glowS);
 
-  /* ---------- floating specks (marine snow) and soft rays of light from above ---------- */
+  /* ---------- floating specks (marine snow) ---------- */
   const snow = (() => {
     const n = 700, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) p.set([-22 + R() * 34, R() * 9, -12 + R() * 22], i * 3);
@@ -244,20 +262,6 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
     const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: glow, color: 0xcfe6ff, size: 0.07, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
     pts.frustumCulled = false; root.add(pts); return pts;
   })();
-  const rays = [];
-  {
-    const c = document.createElement('canvas'); c.width = 64; c.height = 256;
-    const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, 'rgba(190,230,255,.55)'); gr.addColorStop(1, 'rgba(190,230,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
-    const hz = g.createLinearGradient(0, 0, 64, 0); hz.addColorStop(0, 'rgba(0,0,0,1)'); hz.addColorStop(0.5, 'rgba(0,0,0,0)'); hz.addColorStop(1, 'rgba(0,0,0,1)');
-    g.globalCompositeOperation = 'destination-out'; g.fillStyle = hz; g.fillRect(0, 0, 64, 256);
-    const t = new THREE.CanvasTexture(c);
-    for (let i = 0; i < 7; i++) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6 + R() * 2.4, 16), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
-      m.position.set(-14 + i * 4.3 + R() * 2, 8, -6 + R() * 4); m.rotation.set(0, R() * 0.8, 0.28); root.add(m); rays.push(m);
-    }
-  }
   /* a soft cool light from the front-left, so the cut face and the metal catch highlights */
   const key = new THREE.PointLight(0xcfe6ff, 0, 14, 2); key.position.set(3.5, 3.2, 3.5); root.add(key);
   const rim = new THREE.PointLight(0x5fa8ff, 0, 12, 2); rim.position.set(1, 2.6, -3.2); root.add(rim);
@@ -283,9 +287,8 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
     }
     dashes.instanceMatrix.needsUpdate = true;
     glowS.position.set(0.05, 0, 0); glowS.material.opacity = on * (0.35 + 0.15 * Math.sin(t * 23));
-    /* drifting specks and slowly swaying light rays */
+    /* drifting specks */
     snow.position.y = -((t * 0.08) % 1) * 0.4; snow.position.x = Math.sin(t * 0.2) * 0.3;
-    rays.forEach((r, i) => { r.material.opacity = 0.05 + 0.04 * Math.sin(t * 0.6 + i * 1.7); });
     key.intensity = 6; rim.intensity = 7;
   }
   return {

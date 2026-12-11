@@ -38,7 +38,7 @@ An internet connection is needed: the 3D engine, textures and models are loaded 
 - `js/city.js`: the towns at each end of the trip.
 - `js/intro.js`: the opening screen's small 3D model of the whole trip.
 - `js/cable-cutaway.js`: the cable cut open on the sea floor, with its layers sliding out and laser light in the glass threads.
-- `js/caustics.js`: the moving net of sunlight on the sea floor, rocks and cable.
+- `js/caustics.js`: moving light patterns in the shallow cable cutaway. The deep dive uses a camera light.
 - `js/earth.js`: the globe's land, water, clouds, atmosphere and city lights.
 - `js/envelope.js` and `js/byte-stage.js`: the folding message envelope, letter tiles and moving locks.
 - `js/home.js` and `js/home-textiles.js`: the garden cottage, furnished office, woven rug and framed print along the return flight.
@@ -63,13 +63,15 @@ To replace a recording, edit its script and remove that clip’s MP3. Run `node 
 
 ## Simplifications
 
-This is a teaching model, not a network diagram. A few things are simplified on purpose:
+The tour follows one example. The timer, reply delivery and route can differ for a real request.
 
-- Finding the AI's address and the hops from machine to machine are left out, to keep the trip short.
-- This example home has fiber internet. On mobile data, the phone communicates with a cell site that connects to the carrier’s network. [Home fiber connection](https://www.att.com/blog/what-is-fiber-internet-answers-to-common-questions/) · [Cellular radio link](https://wireless.fcc.gov/fact1.pdf).
-- The route drawn on the planet (Florida to a data center in New York) is an example. A trip like that stays on land; the sea-floor ride is there to show how the internet reaches other continents.
-- The web of cables on the planet is a sketch, not the real cable map.
-- The numbers, addresses and word scores on screen are illustrative.
+- The envelope stands for a message carried in packets. The lock illustrates [TLS protection in transit](https://www.rfc-editor.org/rfc/rfc8446.html). The gate represents service authorization. The colored scramble is an illustration of encrypted bytes.
+- The phone uses Wi-Fi to reach a home router. This home has [fiber service](https://www.att.com/blog/what-is-fiber-internet-answers-to-common-questions/). The tower illustrates a separate [cellular radio link](https://wireless.fcc.gov/fact1.pdf). The tour skips address lookup and intermediate hops.
+- The Florida to New York example can travel over land. The dive imagines an overseas destination to explain [submarine cables](https://www.itu.int/digital-resilience/submarine-cables/). Routes, thicknesses and depths are drawn for visibility. Green represents [infrared light](https://www.thefoa.org/user/). The size label gives the nominal cladding diameter of [single-mode fiber](https://www.itu.int/epublications/publication/itu-t-g-652-2024-08-characteristics-of-a-single-mode-optical-fibre-and-cable). A survey light reveals the [dark seafloor](https://oceanservice.noaa.gov/facts/light_travel.html).
+- Each prompt is 24 bytes in [UTF-8](https://www.rfc-editor.org/rfc/rfc3629). Other text can use several bytes per character. Token IDs come from encoding the full prompt with [`o200k_base`](https://developers.openai.com/cookbook/examples/how_to_count_tokens_with_tiktoken). The space before each subsequent word is included in its ID.
+- The colored vectors, [attention](https://arxiv.org/abs/1706.03762) links and probabilities are illustrative. Each number under a grid shows one sample component. The chart groups all remaining tokens together. The animation picks the most likely option and groups later tokens into readable words.
+
+Run `node --test tests/*.mjs` to check the examples in both languages and the playback handoff.
 
 ## Credits
 

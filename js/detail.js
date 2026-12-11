@@ -16,7 +16,7 @@ function copies(parent, geo, mat, list, {cast = false} = {}) {
     d.position.set(p.x || 0, p.y || 0, p.z || 0); d.rotation.set(p.rx || 0, p.ry || 0, p.rz || 0);
     d.scale.set(p.sx ?? p.s ?? 1, p.sy ?? p.s ?? 1, p.sz ?? p.s ?? 1); d.updateMatrix(); m.setMatrixAt(i, d.matrix);
   });
-  m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; parent.add(m);
+  m.castShadow = cast; m.receiveShadow = true; m.computeBoundingSphere(); parent.add(m);
   return m;
 }
 
@@ -43,7 +43,9 @@ export function seaDetail(h) {
     if (depth(x) > 6.5 || Math.abs(z) < .5) continue;
     grass.push({x, y: bedHeight(x,z) - .02, z, ry: R() * 6.28, sx: .8 + R() * .8, sy: .5 + R() * 1.5, sz: 1});
   }
-  copies(coast, blade, grassMat, grass);
+  // Separate the shores so blades at the far coast do not keep the near batch in view.
+  const beds = [grass.filter(p=>p.x<190),grass.filter(p=>p.x>=190)]
+    .map(batch=>copies(coast,blade,grassMat,batch));
   /* real scanned rocks and shells (Poly Haven) near the cables */
   const close = (n, lo, hi, s0, s1) => Array.from({length:n}, () => {
     const x=lo+R()*(hi-lo), z=(R()<.5?-1:1)*(1.65+R()*4.8);
@@ -55,7 +57,13 @@ export function seaDetail(h) {
   subseaRepeaters(coast, seaCurves, seaRepeaterStops);
   shoreEndProtection(coast, seaCurves);
   const habitatTick=createOceanHabitat(scene,R,copies,GLOW);
-  return (t,cameraX)=>{coast.visible=cameraX>83 && cameraX<295;sway.value=t;habitatTick(t,cameraX);};
+  return (t,camera)=>{
+    const x=camera.position.x;
+    coast.visible=x>83 && x<295;
+    beds[0].visible=x<181; beds[1].visible=x>199;
+    sway.value=t;
+    habitatTick(t,camera);
+  };
 }
 
 /* ====================================================================== inside the data center */

@@ -453,7 +453,11 @@ export function createOceanFish(parent, bedHeight, random) {
   });
   const tangent = new THREE.Vector3();
   let previousTime;
-  return (time, cameraX) => {
+  const view = new THREE.Frustum(), projection = new THREE.Matrix4(), bounds = new THREE.Sphere();
+  meshes.forEach(m => m.geometry.computeBoundingSphere());
+  return (time, camera) => {
+    const cameraX = camera.position.x;
+    view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const dt = previousTime === undefined ? 0 : THREE.MathUtils.clamp(time-previousTime,0,.15);
     previousTime = clock.value = time;
     for (const group of groups) {
@@ -501,6 +505,12 @@ export function createOceanFish(parent, bedHeight, random) {
           f.pitch=THREE.MathUtils.damp(f.pitch,Math.atan2(dy,Math.hypot(dx,dz)),3,dt);
         }
         if (Math.abs(f.pos.x-cameraX)>36) continue;
+        // Fish keep swimming off camera. Only upload instances that could
+        // actually appear, allowing extra room for tail motion in the shader.
+        const sphere=meshes[i].geometry.boundingSphere;
+        bounds.center.copy(f.pos);
+        bounds.radius=(sphere.radius+sphere.center.length())*f.scale+.18;
+        if (!view.intersectsSphere(bounds)) continue;
         d.position.copy(f.pos);
         d.rotation.set(f.bank,-f.yaw,f.pitch,'YXZ');
         d.scale.setScalar(f.scale);
