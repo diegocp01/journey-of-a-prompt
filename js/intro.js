@@ -151,9 +151,9 @@ export function createIntro(scene, glow, copy) {
   });
   const letter=new THREE.Sprite(new THREE.SpriteMaterial({map:paper,transparent:true,depthWrite:false,toneMapped:false}));
   letter.scale.set(1.12,.76,1);root.add(letter);
-  function tick(t) {
+  function tick(t, tripProgress) {
     rockShip(t);
-    const progress=(t*.085+.08)%1;
+    const progress=tripProgress ?? (t*.085+.08)%1;
     path.getPointAt(progress,letter.position);
     letter.position.y+=.56;letter.position.z+=.32;
     // Taper at departure and arrival to avoid a visible teleport on the loop.

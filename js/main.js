@@ -15,6 +15,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {coastalWater} from './coastal-water.js';
 import {appCopy} from './copy.js';
 import {createNarration} from './narration.js';
+import {cues,recapAt} from './voice-cues.mjs';
 import {createHand,HP} from './hand.js';
 import {addPhoneHardware} from './handset.js';
 import {createPhotoGrip} from './phone-grip.js';
@@ -54,8 +55,10 @@ let current=0,sub=0,done=false,busy=false,replayed=false,subNote="",beat=-1,item
 const MODEL=4,HOME=5;
 const BEATS=[[0,6.2],[0],[0,6.2],[0,5],null,[0]];
 /* Story times are relative to the start of the stop, including the cable cutaway. */
-const READY=[[2,10.9],[8.6],[2.4,9.65],[3.1,7.9],null,[1.2]];
-const ITEMS=[[[3,5.3],[8.7,10.9]],[[3.5,5.8]],[[3.7],[9.85,12.25]],[[3],[7.55,9.15]],null,[[1.6]]];
+const READY=[[2,10.9],[8.6],[2.4,9.65],[3.1,8.6],null,[3]];
+// Caption changes share the action timeline. Do not stop a moving camera
+// while waiting for a reading-time estimate based on the translated text.
+const ITEMS=[[[3.25,6],[9.35,10.9]],[[4.35,8.6]],[[3.9],[10.7,12.95]],[[3.8],[7.4,10.55]],null,[[5.9]]];
 const beatTimes=i=>BEATS[i];
 const $=id=>document.getElementById(id);
 const narration=createNarration($("voiceStatus"));
@@ -74,12 +77,12 @@ const TMS=[[0,.001,.002],[.003,.01],[.012,.03,.05],[.06,.08,.1],null,[19.95,20]]
 /* clock-driven task list (cancellable, pauses with the render loop) */
 let clock=0,tasks=[],temps=[];
 /* pacing: the story clock runs slowly and stops at every gate until the viewer taps Continue */
-let amb=0,rate=1,boost=1,realSpeed=false,gates=[],waiting=false,stepping=false,softs=[],readUntil=0,openAt=Infinity,endAt=0;
+let amb=0,rate=1,boost=1,gates=[],waiting=false,stepping=false,openAt=Infinity,endAt=0;
 function gate(delay,fn,label){gates.push({t:clock+delay-.001,fn,label});gates.sort((a,b)=>a.t-b.t);}
 function release(){if(!waiting) return;waiting=false;const g=gates.shift();if(g.fn) g.fn();renderHUD();}
 function at(delay,fn){tasks.push({start:clock+delay,dur:0,fn});}
 function tween(delay,dur,fn,easing){tasks.push({start:clock+delay,dur,fn,easing});}
-function clearTasks(){clearFiberZoom();landingPose=null;writingDesk?.routerSignal.setActivity(0,0);mapFade.getAnimations().forEach(a=>a.cancel());cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];liveTimer=null;gates=[];waiting=false;stepping=false;realSpeed=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;softs=[];readUntil=0;openAt=Infinity;setLegend(false);}
+function clearTasks(){clearFiberZoom();landingPose=null;writingDesk?.routerSignal.setActivity(0,0);mapFade.getAnimations().forEach(a=>a.cancel());cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];gates=[];waiting=false;stepping=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;openAt=Infinity;setLegend(false);}
 /* Key for the glass fiber and false-color signal. */
 function setLegend(on){$("sizeLegend").classList.toggle("on",on);}
 function runTasks(){
@@ -96,10 +99,9 @@ function runTasks(){
 function jumpTo(t){while(clock<t){clock=Math.min(t,clock+.05);runTasks();}}
 /* one tap always moves on to the next screen, even if some lines of text have not come up yet */
 function skipAhead(){
-  readUntil=0;
-  if(gates.length){const t=gates[0].t;softs=softs.filter(x=>x>t);jumpTo(t);waiting=true;release();return;}
+  if(gates.length){const t=gates[0].t;jumpTo(t);waiting=true;release();return;}
   const wasStep=stepping;
-  softs=[];jumpTo(endAt+.001);
+  jumpTo(endAt+.001);
   if(!busy&&wasStep) mainAction(); else renderHUD();
 }
 
@@ -277,7 +279,7 @@ function textSprite(text,size,o={}){
   sp.userData.set(text);
   return sp;
 }
-const labels=[];
+const labels=[],roadLabels=[];
 function label(key,x,y,z,size,o={plain:true}){
   const sp=textSprite(ui.labels[key],size,o);sp.position.set(x,y,z);world.add(sp);labels.push({sp,key});return sp;
 }
@@ -585,7 +587,7 @@ const seaCurves=[-7,0,7].map(zk=>{
 const campusCable=cable([[262,.12,0],[280,.1,0],[300,.08,0],[313.2,.06,0]]);
 cableCorridor(world,campusCable,6);
 const pulses=new THREE.InstancedMesh(new THREE.SphereGeometry(.16,8,8),E(0xffd27a,3.6),curves.length*7);world.add(pulses);
-label("fiber",108,1.5,-.4,.7);
+roadLabels.push(label("fiber",108,1.5,-.4,.7));
 let seaLabel,speedLabel;
 {
   const cab=M(0x55606a,{r:.6,m:.3,env:.5}),routerGroups=[];
@@ -593,7 +595,7 @@ let seaLabel,speedLabel;
     const g=new THREE.Group();g.position.set(x,0,z);world.add(g);
     bx(-.5,.5,0,1.4,-.32,.32,cab,{parent:g});bx(-.56,.56,1.4,1.46,-.38,.38,cab,{parent:g});
     const key=i===0?"provider":"router";
-    const sp=textSprite(ui.labels[key],.6,{plain:true});sp.position.set(x,2.2,z);world.add(sp);labels.push({sp,key});
+    const sp=textSprite(ui.labels[key],.6,{plain:true});sp.position.set(x,2.2,z);world.add(sp);labels.push({sp,key});roadLabels.push(sp);
     if(i===1) tap(g,...stopTap(2));
     dressRoadsideNode(world,x,z);
     routerGroups.push(g);
@@ -1201,6 +1203,7 @@ window.addEventListener("resize",()=>{
 });
 function setSub(k){
   clearTasks();
+  if((k===3 && sub===2) || (k===4 && sub===3)) dissolveView();
   sub=k;subNote="";busy=false;boost=1;heroScaleOverride=5;
   [...tok,...ans].forEach((s,i)=>{s.visible=i<5 && k!==3;s.position.set(xs[i],ROW_Y,0);s.scale.setScalar(1);});
   highlightTok(-1);
@@ -1225,7 +1228,7 @@ function setSub(k){
       tween(.5+i*.12,.9,t=>{b.scale.x=Math.max(.001,len*t);b.position.x=CX+.3+len*t/2;},ease);
       at(1.4+i*.12,()=>p.visible=true);
     });
-    softs.push(clock+2.8);at(2.8,()=>{subNote=ui.winner;renderHUD();});
+    at(4.85,()=>{subNote=ui.winner;renderHUD();});
   }
   if(k===4){
     // Show only the predicted token until the next step groups punctuation
@@ -1233,7 +1236,7 @@ function setSub(k){
     ans[0].userData.setText(ui.choices[0].word);
     const pieces=[...tok,...ans];
     ans.forEach((s,j)=>{
-      const t0=.15+(j?.85+j*.65:0),i=5+j;
+      const t0=.15+(j?.85+j:0),i=5+j;
       at(t0,()=>{ring.visible=true;});
       tween(t0,.8,p=>{
         const path=p*i,segment=Math.min(i-1,Math.floor(path));
@@ -1248,7 +1251,7 @@ function setSub(k){
       if(j===0) gate(t0+1.4,()=>ans[0].userData.setText(ui.answer[0]),ui.again);
     });
     busy=true;stepping=true;
-    at(.15+.85+(ans.length-1)*.65+1.3,()=>{busy=false;stepping=false;renderHUD();});
+    at(.15+.85+(ans.length-1)+1.3,()=>{busy=false;stepping=false;renderHUD();});
   }
   setTimer([.3,2,6,12,19.8][k]);
   renderHUD();
@@ -1299,9 +1302,7 @@ function landReply(delay,duration,delivery){
   at(delay+duration,()=>receiveReply(delivery));
 }
 function homeRoute(){
-  const router=writingDesk.router.localToWorld(V(0,.05,0));
-  const landing=replyLanding();
-  const points=[landing.approach.toArray(),landing.aboveHand.toArray(),router.toArray(),[2.08,.77,router.z],
+  const points=[
     ...homeMessagePoints,[65,.59,-1.95],[70,.35,-1.6],[100,.35,0],[118,.6,0],
     [130,.8,0],[150,-8,0],[190,-12.3,0],[230,-8,0],[250,.8,0],[263,3,0],[285,3,0],
     [298,2,0],[306,1.8,0],[313.5,1.6,0],[316,1.6,2.6],[319,1.6,2.6],[339.74,1.52,3.32]];
@@ -1384,36 +1385,53 @@ function travel(o){
     },o.easing||ease);
   });
 }
-/* chase camera along the long route (trip home + real-speed replay) */
-function ride(u0,u1,dur,easing,delay=0){
-  const dir=Math.sign(u1-u0),homePath=homeRoute(),length=homePath.getLength();
-  const phoneView=v3(POSE[HOME].cam);
-  tween(delay,dur,p=>{
-    const u=u0+(u1-u0)*p;
-    homePath.getPointAt(u,hero.position);
+// Follow the real cable back to the wall. Let the camera rise to the
+// office window as the wired signal disappears into the house below it.
+function rideHome(dur){
+  const path=homeRoute(),length=path.getLength();
+  const windowCam=V(2.26,1.52,0),windowAim=V(1.4,1.36,0);
+  tween(0,dur,t=>{
+    const u=1-ease(t);
+    path.getPointAt(u,hero.position);
     followCableHome(hero.position);
     const s=heroScaleAt(hero.position);
-    homePath.getPointAt(clamp01(u-dir*(2.6*s+.5)/length),camBase);
+    path.getPointAt(clamp01(u+(2.6*s+.5)/length),camBase);
     camBase.y+=.3*s;
-    if(dir<0){
-      const arrival=1-smooth(.25,2,u*length);
-      camBase.lerp(phoneView,arrival);
-      // The outdoor scale and chase lag would carry the paper past the close-up.
-      heroS=THREE.MathUtils.lerp(heroS,s,arrival);
-      lookCur.lerp(hero.position,arrival);
-    }
-    lookGoal.copy(hero.position);
-    if(realSpeed){
-      // At the turnaround the chase offset would clamp to the end of the
-      // curve, putting the camera on the envelope. Meet both legs at the
-      // rack shot and follow the local scale without a frame of chase lag.
-      const arrival=smooth(329,339,hero.position.x);
-      camBase.lerp(tmpV.fromArray(GPU_POSE.cam),arrival);
-      lookGoal.lerp(tmpV.fromArray(GPU_POSE.look),arrival);
-      heroS=s;
-      lookCur.copy(lookGoal);
-    }
-  },easing||ease);
+    // Stay close to the packet when it crosses the surface. At full chase
+    // distance the camera sees a reflection instead of the submerged cable.
+    const sea=smooth(116,139,hero.position.x)*(1-smooth(242,268,hero.position.x));
+    camBase.lerp(tmpV.set(hero.position.x+5.5,hero.position.y+1.9,hero.position.z+2.9),sea);
+    // The camera is upslope of the packet on the way down.
+    if(sea>0) camBase.y=Math.max(camBase.y,bedHeight(camBase.x,camBase.z)+1.65);
+    const approach=smooth(.74,1,t);
+    camBase.lerp(windowCam,approach);
+    lookGoal.copy(hero.position).lerp(windowAim,smooth(.74,.93,t));
+    // A spring following a fast packet can point at empty water on the way up.
+    lookCur.copy(lookGoal);
+    heroS=s;
+    heroVis=1-smooth(.84,.93,t);
+  });
+}
+
+function returnOverWifi(){
+  dissolveView();
+  placeAt(1);
+  const {router,routerSignal}=writingDesk;
+  const antenna=router.localToWorld(routerSignal.antennaTip.clone());
+  const landing=replyLanding();
+  const hop=new THREE.QuadraticBezierCurve3(antenna,landing.aboveHand,landing.approach);
+  hero.position.copy(antenna);heroVis=0;heroS=.19;
+  for(let i=0;i<TRAIL;i++) antenna.toArray(trailPos,i*3);
+  for(let i=0;i<6;i++) at(i*.25,()=>emitWave(hero.position,.047,.53));
+  tween(0,1.85,p=>{
+    hop.getPointAt(p,hero.position);
+    waveOn=smooth(0,.1,p)*(1-smooth(.6,1,p));
+    heroVis=smooth(.12,.38,p);
+    heroS=THREE.MathUtils.lerp(.19,.42,p);
+  },ease);
+  travel({cam:[POSE[HOME].cam],look:POSE[HOME].look,dur:2.55,follow:false});
+  landReply(1.85,.7,"sealed");
+  at(2.55,()=>{busy=false;renderHUD();});
 }
 function placeAt(i,P=POSE[i]){
   heroScaleOverride=null;
@@ -1422,14 +1440,6 @@ function placeAt(i,P=POSE[i]){
   lockGoal=lockOn=(i<=3||i===HOME)?1:0;
   for(let k=0;k<TRAIL;k++) hero.position.toArray(trailPos,k*3);
 }
-// A brief translucent flash marks the fiber and chip cuts. The old picture
-// remains on screen until the next one draws, even during cold shader compilation.
-function flash(cb){
-  cb();
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-    $("fade").animate([{opacity:.12},{opacity:0}],{duration:140});
-}
-
 /* =====================================================================
    STOP LOGIC
    ===================================================================== */
@@ -1483,7 +1493,7 @@ const actions=[
     },ease);
     tween(2,.25,p=>{waveOn=1-p;});
     // Sweep around the side to reveal the wired handoff at the rear jack.
-    tween(2,1.45,p=>{
+    tween(2,2.3,p=>{
       const turn=smooth(0,.82,p),progress=smooth(.35,1,p);
       router.localToWorld(camBase.lerpVectors(front,side,turn));
       routerSignal.setActivity(Math.sin(Math.PI*Math.min(1,p/.8)),p<1?progress*routerSignal.wallU:0);
@@ -1493,14 +1503,17 @@ const actions=[
     });
     // Cut outside the wall and follow the same service line along the street.
     const track=p=>{
-      homeMessagePath.getPointAt(.08+.92*p,hero.position);
-      camBase.copy(hero.position).add(V(-4.8,3.4,5.6));lookGoal.copy(hero.position);
+      // Start beyond the garden canopy, then widen out over the service line.
+      homeMessagePath.getPointAt(.14+.86*p,hero.position);
+      const widen=smooth(0,.25,p);
+      camBase.copy(hero.position).add(tmpV.set(-3.2-1.6*widen,3.4,1.9+3.7*widen));
+      lookGoal.copy(hero.position);
       const arrival=smooth(.88,1,p);
       lookGoal.x+=(providerX-lookGoal.x)*arrival;
       lookGoal.z+=(providerZ-lookGoal.z)*arrival;
     };
-    at(3.5,()=>{dissolveView();heroVis=1;track(0);lookCur.copy(lookGoal);});
-    tween(3.5,3.7,track,ease);
+    at(4.35,()=>{dissolveView();heroVis=1;track(0);lookCur.copy(lookGoal);});
+    tween(4.35,4.2,track,ease);
     return 9;
   },
   ()=>{ /* Reveal the cable layers, then follow the envelope along the sea floor. */
@@ -1545,7 +1558,7 @@ const actions=[
       tween(2.4,.5,p=>{speedLabel.material.opacity=1-p;});
       at(2.9,()=>{speedLabel.visible=false;});
     });
-    return 12.95;
+    return 13.1;
   },
   ()=>{ /* data center: the door checks and unlocks, then through the hall to the chips */
     secState="checking";secTex.redraw();
@@ -1564,26 +1577,37 @@ const actions=[
     at(5,()=>greenMats.forEach(m=>m.emissiveIntensity=3));
     travel({delay:5,env:[[313.2,1.7,0],[316,1.6,2.6],[319.5,1.6,2.6],[330,1.7,2.6],GPU_POSE.hero],cam:[[306.5,2.6,-1.2],[310.9,2.4,-.4],[316,2,2.5],[326,2.1,2.5],[336,1.9,2.3],GPU_POSE.cam],look:GPU_POSE.look,dur:2});
     chips.forEach((c,k)=>tween(6.65+k*.07,.35,p=>{c.material.emissiveIntensity=3.2*p;}));
-    at(7.55,()=>{if(sp) sp.visible=false;showChipLesson(ui,"gpu");stageFit();});
-    return 9.95;
+    // Move from the rack into the diagram once. Returning to the rack
+    // between the diagram and the tokens used to reverse the camera.
+    if(!reducedMotion.matches){
+      travel({delay:7,env:[[GX+.02,1.3,3.5]],cam:[[340.15,1.36,2.9],[GX-.12,1.3,3.46]],look:[GX+.1,1.27,3.6],dur:1.7,follow:false});
+      tween(7.3,.8,p=>{heroVis=1-p;});
+    }
+    at(8.2,()=>{if(sp) sp.visible=false;showChipLesson(ui,"gpu");stageFit();});
+    return 10.75;
   },
   null,
   ()=>{ /* the envelope is unlocked on the phone and the whole answer lands at once */
     receiveReply("unlocked");
-    at(.85,()=>receiveReply("read"));
-    return 2.2;
+    if(!reducedMotion.matches){
+      travel({cam:[[1.315,1.018,.018]],look:[1.5,1,-.005],dur:2.85,follow:false});
+    }
+    at(2.9,()=>{receiveReply("read");setTimer(20);});
+    return 6.1;
   }
 ];
 
 function go(i,cut){
   if(i<0||i>HOME) return;
+  const leavingIntro=introOn;
   introOn=false;
   const cinematic=!cut&&i===current+1;
   clearTasks();
+  if(leavingIntro && i===0) dissolveView();
   done=false;replayed=false;subNote="";sub=0;busy=true;beat=-1;item=0;fin=0;boost=1.5;
   current=i;
   setTimer(T[i]);renderHUD();
-  if(i===3 && cinematic && globeOn) dissolveView();
+  if(cinematic && ((i===3 && globeOn) || i===HOME)) dissolveView();
   hideGlobe();resetStop(i);
   if(i===1){
     if(!cinematic){resetStop(0);phoneState.mode="sent";redrawPhone();}
@@ -1598,29 +1622,21 @@ function go(i,cut){
     else followCableAshore(cinematic);
     return;
   }
+  if(i===MODEL){lockGoal=lockOn=0;setSub(0);return;}
   if(!cinematic || i===2){
-    if(i===MODEL){lockGoal=lockOn=0;setSub(0);return;}
     placeAt(i);
     if(i===HOME) receiveReply("sealed");
     if(i===2) showGlobe("route");
     busy=false;renderHUD();
     return;
   }
-  if(i===MODEL){ /* dive into a chip */
-    travel({env:[[GX+.02,1.3,3.5]],cam:[[340.15,1.36,2.9],[GX-.12,1.3,3.46]],look:[GX+.1,1.27,3.6],dur:1.7,follow:false});
-    tween(.6,1,p=>{heroVis=1-p;});
-    at(1.45,()=>flash(()=>setSub(0)));
-    return;
-  }
-  if(i===HOME){ /* back through the chip, then the whole road in reverse */
-    flash(()=>{
-      placeAt(-1,GPU_POSE);lockGoal=lockOn=1;
-      ride(1,0,5.6);
-      landReply(5.6,1.3,"sealed");
-      travel({delay:5.6,cam:[POSE[HOME].cam],look:POSE[HOME].look,dur:1.3,follow:false});
-      at(6.9,()=>{busy=false;renderHUD();});
-    });
-    return;
+  if(i===HOME){
+    if(reducedMotion.matches){
+      placeAt(HOME);receiveReply("sealed");busy=false;renderHUD();return;
+    }
+    placeAt(-1,GPU_POSE);
+    rideHome(5.4);
+    at(5.4,returnOverWifi);
   }
 }
 // Magnify a point along the route. At the change of scale, carry the
@@ -1687,8 +1703,7 @@ function runAction(){
   const rd=READY[current].map(t=>clock+t);openAt=rd[0];
   READY[current].forEach(t=>at(t,()=>renderHUD()));
   beatTimes(current).forEach((t,k)=>{if(k) gate(t,()=>{beat=k;item=0;openAt=rd[k];setTimer(tm[k]);});});
-  ITEMS[current].forEach((ts,k)=>ts.forEach((t,j)=>{softs.push(clock+t);at(t,()=>{item=j+1;renderHUD();});}));
-  softs.sort((a,b)=>a-b);
+  ITEMS[current].forEach(ts=>ts.forEach((t,j)=>at(t,()=>{item=j+1;renderHUD();})));
   renderHUD();
   const dur=actions[current]();
   endAt=clock+dur;
@@ -1708,14 +1723,6 @@ function mainAction(){
   if(current===HOME){if(replayed){showIntro();}else replay();return;}
   go(current+1);
 }
-/* Recap the example timer, then compare it with the 1858 cable. */
-function finale(){
-  busy=true;fin=0;openAt=clock+2;endAt=clock+7.2;renderHUD();
-  at(1.2,()=>showGlobe("web"));
-  at(2,()=>renderHUD());
-  [3.4,7.2].forEach((t,j)=>{softs.push(clock+t);at(t,()=>{fin=j+1;if(j) busy=false;renderHUD();});});
-}
-let liveTimer=null;
 function back(){
   if(introOn) return;
   if(current===MODEL){sub>0?setSub(sub-1):go(3,true);return;}
@@ -1738,19 +1745,21 @@ function introCam(snap){
   camBase.set(INTRO_AT.x+.2,7.9+(z-16)*.32,z);lookGoal.set(INTRO_AT.x+.1,port?1.25:2.48,0);
   if(snap) lookCur.copy(lookGoal);
 }
+// Replay on the same tabletop as the introduction. The trip is readable
+// at a glance even on a phone, without racing the camera across two oceans.
 function replay(){
   clearTasks();
-  busy=true;realSpeed=true;heroVis=1;renderHUD();
-  phoneState.words=[];phoneState.delivery=null;redrawPhone();
-  liveTimer=clock;
-  const lin=t=>t*t*(3-2*t);
-  ride(0,1,.45,lin);
-  // Queue both legs up front so the window approach finishes before the phone camera samples its start.
-  ride(1,0,.32,lin,.6);
-  landReply(.92,.08,"read");
-  at(1,()=>{liveTimer=null;showTimer(20);});
-  travel({delay:1,cam:[POSE[HOME].cam],look:POSE[HOME].look,dur:.6,follow:false});
-  at(2,()=>{realSpeed=false;replayed=true;finale();});
+  dissolveView();
+  replayed=true;fin=0;heroVis=0;
+  introCam(true);showTimer(20);renderHUD();
+}
+function updateRecap(){
+  const time=narration.waitingForEnd?narration.playbackTime:Infinity;
+  const {progress,phase}=recapAt(lang,time);
+  introFx.tick(amb,reducedMotion.matches ? .95 : progress);
+  introCam(false);
+  if(phase!==fin){fin=phase;renderHUD();}
+  if(phase===2){dissolveView();showGlobe("web");}
 }
 
 /* =====================================================================
@@ -1773,6 +1782,8 @@ function renderHUD(){
   document.body.classList.toggle("desk-view",!introOn&&(current===0||current===HOME)&&beat<0);
   wifiLabel.visible=!introOn&&current===1&&beat<0&&!cellularView;
   towerLabel.visible=!cellularView;
+  // The fast return camera passes directly through the roadside labels.
+  for(const sign of roadLabels) sign.visible=current!==HOME;
   const mb=$("mainBtn"),backButton=$("backBtn");
   backButton.disabled=introOn;
   backButton.setAttribute("aria-label",ui.back);
@@ -1790,7 +1801,6 @@ function renderHUD(){
   let title,body,ticks="",labelTxt;
   const g=stepping&&gates[0],open=busy&&!waiting&&clock>=openAt;
   if(g) labelTxt=g.label||ui.cont;
-  else if(busy&&current===HOME&&replayed)labelTxt=ui.cont;
   else if(isModel) labelTxt=sub<4?`${ui.nextStep}: ${ui.subs[sub+1].name}`:nextName(HOME);
   else if(!done&&!stepping)labelTxt=stop.action;
   else if(current===HOME)labelTxt=replayed?ui.restart:ui.replay;
@@ -1800,7 +1810,7 @@ function renderHUD(){
     title=lesson.title;body=itemHTML(subNote||lesson.say,subNote?"note":"");
     ticks=ui.subs.map((x,i)=>`<i class="${i<=sub?"on":""}" data-sub="${i}" title="${x.name}"></i>`).join("");
   }
-  else if(current===HOME&&(realSpeed||replayed)){title=ui.finale[0];body=itemHTML(ui.finale[1][fin]);}
+  else if(current===HOME&&replayed){title=ui.finale[0];body=itemHTML(ui.finale[1][fin]);}
   else if(b){
     title=b[0];
     body=done&&stop.after?itemHTML(stop.after,"note"):itemHTML(b[1][Math.min(item,b[1].length-1)]);
@@ -1815,10 +1825,10 @@ function renderHUD(){
     const words=t=>String(t).replace(/<[^>]+>/g," ").trim().split(/\s+/).length;
     const nw=words((cap.querySelector(".ln,.stat")||cap).textContent)+(title!==capTitle?words(title):0);capTitle=title;
     const need=rate<1?Math.max(3,1+nw/3):Math.max(2.4,.8+nw/3.6);
-    capT0=amb;capDur=need+.5;readUntil=amb+need;
+    capT0=amb;capDur=need+.5;
   }
   /* screen number: 1 is the opening screen, 2 the phone, and every tap of the main button adds one */
-  const SCR0=[0,3,5,8,11,17],scr=SCR0[current]+2+(isModel?sub+(sub===4&&!(stepping&&gates.length)?1:0):beat+1+(current===HOME&&(replayed||realSpeed)?1:0));
+  const SCR0=[0,3,5,8,11,17],scr=SCR0[current]+2+(isModel?sub+(sub===4&&!(stepping&&gates.length)?1:0):beat+1+(current===HOME&&replayed?1:0));
   narration.setScreen(lang,scr);
   showProgress(scr);
   mb.setAttribute("aria-label",labelTxt);mb.disabled=busy&&!waiting&&!open;
@@ -1921,21 +1931,22 @@ function showsNarratedSubject(cue,zone){
     case "lock": return (stagePlane.visible && stage.lock>=.5) || (heroVis>.7 && lockOn>.9 && stageOn<.1);
     case "wireless": return zone==="room" && stageOn<.15;
     case "radio": return (zone==="room" && waveCore.visible) || (zone==="out" && heroVis>.5);
-    case "route": return globe.visible && !webOn && globeLabels.every(label=>label.visible);
+    case "route": return (zone==="out" && heroVis>.5) || (globe.visible && !webOn);
     case "fiber": return cutFx.root.visible && !fiberZoom;
     case "seafloor": return zone==="sea" && heroVis>.5;
     case "data-center": return !globe.visible && (zone==="sea" || (zone==="out" && campus.visible) || zone==="dc");
     case "security": return zone==="dc" && secState==="checking";
-    case "gpu": return !$("chipLesson").hidden && !!$("chipLesson").querySelector(".chip-flow");
+    case "gpu": return (zone==="dc" && chips.some(chip=>chip.material.emissiveIntensity>1)) ||
+      (!$("chipLesson").hidden && !!$("chipLesson").querySelector(".chip-flow"));
     case "tokens": return ms.visible && !$("chipLesson").hidden && !!$("chipLesson").querySelector(".token-key");
     case "meaning": return ms.visible && cells.visible && patternsVisible;
     case "attention": return ms.visible && arcGroup.visible && arcGroup.children.some(o=>o.geometry?.drawRange.count>0 && o.geometry.type==="TubeGeometry");
     case "scores": return ms.visible && chart.visible && chartBars[1].p.visible;
     case "predict": return ms.visible && ans[0].visible && ans[0].scale.x>.3;
-    case "loop": return ms.visible && ans.at(-1).visible && ans.at(-1).scale.x>.3;
+    case "loop": return ms.visible && ans[0].visible;
     case "home": return world.visible && (heroVis>.5 || phoneState.delivery==="sealed") && (zone==="dc" || zone==="room" || zone==="out" || zone==="sea");
     case "answer": return zone==="room" && (phoneState.delivery==="unlocked" || phoneState.words.length>0);
-    case "recap": return realSpeed || (replayed && globe.visible);
+    case "recap": return replayed && (introFx.root.visible || globe.visible);
   }
 }
 
@@ -1952,19 +1963,20 @@ function frame(){
 function step(dt,draw){
   amb+=dt;tickNature(amb);
   if(introOn){introFx.tick(amb);introCam(false);}
+  if(replayed && !globeOn) updateRecap();
   cutFx.tick(amb);tickCaustics(amb);
   if(ms.visible) modelTick(amb);
   if(!waiting){
-    let nc=clock+dt*(realSpeed?1:Math.min(1,rate*boost));
-    if(softs.length&&nc>=softs[0]){if(amb<readUntil) nc=Math.max(clock,softs[0]-.0005);else softs.shift();}
+    let nc=clock+dt*Math.min(1,rate*boost);
     if(gates.length&&nc>=gates[0].t){nc=gates[0].t;waiting=true;renderHUD();}
     clock=nc;
   }
   runTasks();
   if(current===1 && beat<0){
     // Cut to the tower for the conditional sentence in each saved recording.
-    const cellular=narration.playbackTime >= (lang==="es"?6.85:5.17);
+    const cellular=narration.playbackTime >= cues[lang].cellular;
     if(cellular!==cellularView){
+      dissolveView();
       cellularView=cellular;
       if(cellular){camBase.set(33.2,26.7,-2.3);lookGoal.set(42,28.4,-8);lookCur.copy(lookGoal);}
       else placeAt(1);
@@ -1979,9 +1991,11 @@ function step(dt,draw){
     }
     if(pr!==lastP){lastP=pr;mb.style.setProperty("--p",pr.toFixed(3));}
   }
-  // The wide cable map follows the fish and seabed the guide is describing.
-  if(current===2 && done && !globeOn && !narration.waitingForEnd){dissolveView();showGlobe("web");}
-  if(liveTimer!==null) showTimer(Math.min(20,(clock-liveTimer)*20));
+  // Bring up the map just before the guide points out the red lines.
+  if(current===2 && done && !globeOn &&
+     (narration.playbackTime>=cues[lang].cables || !narration.waitingForEnd)){
+    dissolveView();showGlobe("web");
+  }
 
   /* hero */
   const target=heroScaleOverride??heroScaleAt(hero.position);
@@ -1997,7 +2011,7 @@ function step(dt,draw){
   const hz=zoneOf(hero.position);
   heroDark+=((hz==="out"||hz==="room"?0:1)-heroDark)*(1-Math.exp(-dt*4));
   /* in dark places the paper is only lit enough to be seen; it shines like a light only inside the cables */
-  const shine=heroDark*lightOn*(hz==="sea"?.18:realSpeed?.25:1);
+  const shine=heroDark*lightOn*(hz==="sea"?.18:1);
   heroPaper.color.lerpColors(PAPER_DAY,PAPER_DARK,heroDark);
   heroPaper.emissiveIntensity=.33*heroDark+.42*shine;heroFlap.color.setHex(onRoute?0x704720:0xda9a41);heroFlap.emissiveIntensity=onRoute?.04:.22+.23*heroDark+.75*shine;heroGlow.material.opacity=.04*heroDark+.46*shine;
   const paperScale=(1-.3*shine)*(1-.12*contact);
@@ -2084,7 +2098,7 @@ function step(dt,draw){
         sp.scale.multiplyScalar(.75);
         sp.position.addScaledVector(gUp,-sp.scale.y*.6-.2);
       }else sp.position.addScaledVector(gRight,sp.scale.x/2+.3*gf);
-      sp.material.opacity=fiberZoom?smooth(.85,.98,regionZoom):1;
+      sp.material.opacity=smooth(.85,.98,regionZoom);
       sp.visible=!webOn&&regionZoom>.85&&gTmp.copy(sp.userData.anchor).normalize().dot(tmpV)>.3;
     });
   }
@@ -2132,7 +2146,7 @@ function step(dt,draw){
   const chipCovered=document.body.classList.contains("chip-lesson-open");
   const covered=chipCovered || (veil.visible && veil.material.opacity===1);
   if(covered){world.visible=skyGroup.visible=sun.castShadow=false;}
-  bloom.enabled=!covered && !realSpeed && (zn==="intro" || zn==="cut" || zn==="dc" || zn==="sea");
+  bloom.enabled=!covered && (zn==="intro" || zn==="cut" || zn==="dc" || zn==="sea");
   bokeh.enabled=zn==="cut";
   if(bokeh.enabled){bokeh.uniforms.focus.value=camera.position.distanceTo(lookCur);bokeh.uniforms.aspect.value=camera.aspect;}
   /* cable lights are strong in the dark and quiet in daylight, where a bright glow looks painted on */

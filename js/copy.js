@@ -27,8 +27,8 @@ export const appCopy={
       dc:"DATA CENTER",dnsTitle:"The internet's address book",guard:"Security check",checking:"Checking…",ok:"✓ Allowed",director:"Traffic director",busy:"busy",free:"free",gpu:"GPU",fiberSize:"Bare glass fiber · 0.125 mm",signal:"Infrared light shown in green"},
     stops:[
       {name:"Your phone",title:"It starts with Send",say:"Tap the blue <b>Send</b> button.",action:"Send",
-       beats:[["Words become numbers",["Find the <b>F</b> in France. Its bits are <b>01000110</b>.","Here each letter and space takes <b>8 bits</b>. Some characters need more.",[String(en.bytes.length*8),"bits in this text, including the spaces"]]],
-              ["Locked with a key",["The phone <b>encrypts</b> the message with a key.","Without the key, a snooper sees scrambled data.","Sealed. <b>Follow the envelope.</b>"]]]},
+       beats:[["Words become numbers",["Here, each character uses <b>8 bits</b>.","Find the <b>F</b> in France. Its bits are <b>01000110</b>.",[String(en.bytes.length*8),"bits in this text, including the spaces"]]],
+              ["Locked with a key",["The phone <b>encrypts</b> your message.","Only the right <b>key</b> can unscramble it.","Sealed. <b>Follow the envelope.</b>"]]]},
       {name:"Through the air",title:"The first hop is Wi-Fi",say:"On Wi-Fi, your phone talks to the <b>router</b>. On mobile data, it talks to a <b>cell tower</b>.",action:"Follow Wi-Fi",
        beats:[["From home to the internet",["Wi-Fi carries your question across the room to the <b>router</b>.","This home has <b>fiber</b>. Light carries the question down the line.","Your <b>internet provider</b> forwards the question toward the AI."]]]},
       {name:"The internet",title:"The long trip",say:"From your phone in <b>Florida</b> to a data center in <b>New York</b>.",action:"Start the trip",
@@ -38,10 +38,10 @@ export const appCopy={
        beats:[["The front door",["Is the service allowed to <b>accept this request</b>?","The open envelope means the AI can now <b>use your text</b>."]],
               ["What does the chip do?",["Meet the <b>GPU</b>.","A GPU does many small calculations at once.","The model predicts the <b>next token</b>. Here it’s a whole word."]]]},
       {name:"Inside the AI"},
-      {name:"Trip home",title:"The answer is back",say:"In this example, the reply arrives <b>all at once</b>.",action:"Open answer",
+      {name:"Trip home",title:"The trip home",say:"In this example, the reply arrives <b>all at once</b>.",action:"Open answer",
        beats:[["Your phone unlocks the reply",["Here, the whole answer appears <b>at once</b>.","Other replies can appear <b>bit by bit</b>."]]]}
     ],
-    finale:["The whole trip",[["20 seconds","from Send to reply in this example. The time can vary."],"In 1858, sending 98 words across the Atlantic took <b>16 hours</b>.","The internet connects <b>many networks</b>. Different groups run different parts."]],
+    finale:["The whole trip",[["20 seconds","from Send to reply in this example. The time can vary."],"The AI spent most of that time <b>building the reply</b>.","Your next reply could be <b>faster or slower</b>."]],
     subs:[
       {name:"Split",title:"How does the AI read your words?",say:"Like a barcode, a <b>token ID</b> identifies a piece of text. It can be part of a word. Tap one."},
       {name:"Meaning",title:"One word, two meanings",say:"These sample numbers stand for learned patterns. Does <b>capital</b> mean a city or money?"},
@@ -86,7 +86,7 @@ export const appCopy={
       dc:"CENTRO DE DATOS",dnsTitle:"El directorio de internet",guard:"Control de seguridad",checking:"Revisando…",ok:"✓ Autorizado",director:"Director de tráfico",busy:"ocupado",free:"libre",gpu:"GPU",fiberSize:"Fibra de vidrio · 0,125 mm",signal:"Luz infrarroja en verde"},
     stops:[
       {name:"Tu teléfono",title:"Todo empieza con Enviar",say:"Toca el botón azul de <b>Enviar</b>.",action:"Enviar",
-       beats:[["Las palabras se vuelven números",["Busca la <b>F</b> de Francia. Sus bits son <b>01000110</b>.","Aquí cada letra y espacio ocupa <b>8 bits</b>. Hay caracteres que ocupan más.",[String(es.bytes.length*8),"bits en este texto, incluidos los espacios"]]],
+       beats:[["Las palabras se vuelven números",["Aquí cada carácter ocupa <b>8 bits</b>.","Busca la <b>F</b> de Francia. Sus bits son <b>01000110</b>.",[String(es.bytes.length*8),"bits en este texto, incluidos los espacios"]]],
               ["Cerrado con llave",["El teléfono <b>cifra</b> el mensaje con una clave.","Sin la clave, los datos son ilegibles.","Sellado. <b>Sigue el sobre.</b>"]]]},
       {name:"Por el aire",title:"El primer salto es por wifi",say:"Con wifi, el teléfono se comunica con el <b>router</b>. Con datos móviles, usa una <b>antena celular</b>.",action:"Seguir el wifi",
        beats:[["De casa a internet",["Tu pregunta cruza el cuarto por wifi hasta el <b>router</b>.","Esta casa tiene <b>fibra óptica</b>. La pregunta viaja por el cable en forma de luz.","Tu <b>proveedor de internet</b> la encamina hacia la inteligencia artificial."]]]},
@@ -97,10 +97,10 @@ export const appCopy={
        beats:[["La puerta de entrada",["¿Está <b>autorizada</b> la solicitud?","El sobre abierto indica que la IA ya puede <b>usar tu texto</b>."]],
               ["¿Qué hace el chip?",["Este chip es la <b>GPU</b>.","Una GPU hace muchos cálculos a la vez.","El modelo predice el <b>siguiente token</b>. Aquí es una palabra entera."]]]},
       {name:"Dentro de la IA"},
-      {name:"Viaje de regreso",title:"La respuesta está de vuelta",say:"En este ejemplo, la respuesta llega <b>de una vez</b>.",action:"Abrir respuesta",
+      {name:"Viaje de regreso",title:"El viaje de vuelta",say:"En este ejemplo, la respuesta llega <b>de una vez</b>.",action:"Abrir respuesta",
        beats:[["Tu teléfono abre la respuesta",["Aquí aparece <b>toda de una vez</b>.","Otras respuestas pueden aparecer <b>poco a poco</b>."]]]}
     ],
-    finale:["Todo el viaje",[["20 segundos","del envío a la respuesta en este ejemplo. El tiempo puede variar."],"En 1858, enviar 98 palabras por el Atlántico llevó <b>16 horas</b>.","Internet conecta <b>muchas redes</b> administradas por distintos grupos."]],
+    finale:["Todo el viaje",[["20 segundos","del envío a la respuesta en este ejemplo. El tiempo puede variar."],"La IA dedicó casi todo ese tiempo a <b>preparar la respuesta</b>.","La próxima respuesta podría tardar <b>más o menos</b>."]],
     subs:[
       {name:"Separar",title:"¿Cómo lee la IA tus palabras?",say:"Un <b>ID de token</b> identifica un trocito de texto, incluso parte de una palabra. Toca uno."},
       {name:"Significado",title:"Una palabra, dos sentidos",say:"Estos números ilustran los patrones aprendidos. ¿<b>Capital</b> significa ciudad o dinero?"},

@@ -171,6 +171,8 @@
   .token-value, .token-number { font-size: 15px; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .chip-lesson-open::after, .chip-flow, .token-ticket { animation: lesson-in .32s ease-out both; }
+  @keyframes lesson-in { from { opacity: 0; } to { opacity: 1; } }
   .chip-flow > .chip-arrow { animation: chip-signal .5s .08s ease-out both; }
   .chip-flow > .chip-arrow:nth-last-child(2) { animation-delay: .93s; }
   @keyframes chip-signal { from { opacity: .35; } to { opacity: 1; } }

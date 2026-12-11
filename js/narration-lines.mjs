@@ -32,8 +32,8 @@ export const narrationLines = [
   },
   {
     "id": "route",
-    "en": "See those two dots on the globe? One is your phone. The other is where a computer will work on your question.",
-    "es": "¿Ves los dos puntos en el mapa? Uno es tu teléfono. En el otro hay una computadora que va a preparar la respuesta."
+    "en": "Let’s follow that envelope out of the neighborhood. Pull back a little farther, and you can see both ends of the trip. One dot is your phone in Florida. The other is a data center in New York.",
+    "es": "Sigamos el sobre mientras sale del barrio. Si nos alejamos un poco más, vemos el viaje completo. Un punto es tu teléfono en Florida. El otro es un centro de datos en Nueva York."
   },
   {
     "id": "fiber",
@@ -42,8 +42,8 @@ export const narrationLines = [
   },
   {
     "id": "seafloor",
-    "en": "Follow the envelope past the fish. It marks your message’s path. Inside that cable on the ocean floor, light carries it to the other side.",
-    "es": "Sigue el sobre que pasa junto a los peces. Marca el camino del mensaje. Dentro de ese cable, la luz lo lleva al otro lado del océano."
+    "en": "What if the computers were across the ocean? Follow the envelope past the fish. Light carries your message inside that cable. The red lines on the globe show how cables link continents.",
+    "es": "¿Y si las computadoras estuvieran al otro lado del océano? Sigue el sobre entre los peces. La luz lleva tu mensaje por el cable. Las líneas rojas del mapa muestran cómo los cables conectan continentes."
   },
   {
     "id": "data-center",
@@ -62,7 +62,7 @@ export const narrationLines = [
   },
   {
     "id": "tokens",
-    "en": "Think of a cereal box at checkout. Its barcode tells the register which product you picked. A token ID does something similar for a piece of text. Tap a piece to see its number.",
+    "en": "A barcode tells the checkout scanner which cereal you picked. A token ID does something similar for a piece of text. Tap a piece to see its number.",
     "es": "Piensa en una caja de cereal. Al escanear su código de barras, la caja registradora sabe qué producto elegiste. Cada trocito de texto también tiene un número. Se llama ID de token. Toca un trocito para verlo."
   },
   {
@@ -82,18 +82,18 @@ export const narrationLines = [
   },
   {
     "id": "predict",
-    "en": "Paris goes on the end. Now the AI has a new clue for its next guess: the piece it just added.",
-    "es": "La inteligencia artificial añade París al final. Ahora tiene una pista más para elegir lo que sigue. ¡La acaba de escribir!"
+    "en": "Paris goes at the end. Now Paris is part of the sentence, so it helps the model pick what comes next.",
+    "es": "París va al final. Ahora París es parte de la frase y ayuda al modelo a elegir lo que sigue."
   },
   {
     "id": "loop",
-    "en": "There’s the City of Light! With each new piece, the AI reads the longer sentence and picks what comes next.",
-    "es": "¡Ahí está la Ciudad de la Luz! Con cada trocito nuevo, la inteligencia artificial usa la frase completa para elegir el siguiente."
+    "en": "Watch the answer grow. Each new piece helps the model predict the next one. Paris, the City of Light!",
+    "es": "Mira cómo crece la respuesta. Cada trocito ayuda al modelo a predecir el siguiente. ¡París, la Ciudad de la Luz!"
   },
   {
     "id": "home",
-    "en": "Follow the reply back to the house and through the office window. In this example, the whole answer comes back together.",
-    "es": "Sigue la respuesta hasta la casa y por la ventana del despacho. En este ejemplo, la respuesta llega toda de una vez."
+    "en": "Here comes the reply! It races back through the cable, all the way home. Your router sends it to the phone over Wi-Fi. In this example, the whole reply arrives together.",
+    "es": "¡Ya vuelve la respuesta! Viaja por el cable hasta tu casa. El router la envía a tu teléfono por wifi. En este ejemplo, llega toda de una vez."
   },
   {
     "id": "answer",

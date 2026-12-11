@@ -6,10 +6,10 @@ It opens on a title screen with a small 3D model of the whole trip, then you fol
 
 1. **Your phone**: the words become 1s and 0s, then get locked.
 2. **Through the air**: Wi-Fi carries the prompt to the desk router. The home’s fiber connection carries it to the internet provider.
-3. **The internet**: see the cable open to reveal its layers and the light traveling through glass fibers, then follow it along the ocean floor.
+3. **The internet** follows a Florida to New York route, opens a fiber cable, then asks how a message could reach computers overseas.
 4. **Data center**: the front door, then the GPU chips where the AI lives.
 5. **Inside the AI**: split the words, give them meaning, link them, score the next word, repeat.
-6. **Trip home**: the whole answer comes back in one piece (a block response, not streaming), then a recap of the whole trip.
+6. **Trip home** follows an example reply back to the router and over Wi-Fi to the phone. The whole answer appears together. A miniature replays the journey and shows where the example spends most of its 20 seconds.
 
 The screen shows a title and one short line at a time, so the picture does the explaining.
 
@@ -58,6 +58,8 @@ An internet connection is needed: the 3D engine, textures and models are loaded 
 ## Recorded narration
 
 The 21 English and 21 Spanish MP3s ship in `assets/narration/`. Playback uses these saved files. The tour and recording tool share the ordered scripts in `js/narration-lines.mjs`. Each lesson has a stable filename in both languages.
+
+When replacing a recording, listen through the last sentence and check the animation in that language. `js/voice-cues.mjs` stores offsets in seconds from the start of the audio. On screen 5 the tower appears when the guide switches to mobile data. On screen 9 the globe starts to appear just before the guide mentions the red lines. The closing miniature follows the narration on screen 21. The 20-second example timer is separate from playback time.
 
 To replace a recording, edit its script and remove that clip’s MP3. Run `node --env-file=.env.local scripts/generate-narration.mjs` with Node 22+ and a local `OPENAI_API_KEY`. The generator uses OpenAI text to speech and skips clips that already exist. For hosting, publish `index.html`, `assets/`, `js/`, and `css/`.
 
