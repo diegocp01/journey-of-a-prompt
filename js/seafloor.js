@@ -474,6 +474,11 @@ function coralFan(random) {
 
 // Ground the clusters against the same relief used by the mesh. Keep rock
 // ledges alongside the route and the water in front of the lens unobstructed.
+// Only the main camera needs the submerged wildlife and terrain. The
+// Water reflection camera on layer zero looks out of the water. Even
+// clipped geometry would otherwise pay for its vertex shaders twice.
+export const SUBMERGED_LAYER = 1;
+
 export function createOceanHabitat(scene, random, instances, glow) {
   const bed = sediment(scene);
   const root = new THREE.Group();
@@ -659,6 +664,7 @@ export function createOceanHabitat(scene, random, instances, glow) {
   };
   const snow = new THREE.Points(g, snowMaterial);
   fishRoot.add(snow);
+  for (const group of [bed, root, fishRoot]) group.traverse(object => object.layers.set(SUBMERGED_LAYER));
   return (t, camera) => {
     const cameraX = camera.position.x;
     bed.visible = cameraX > 90 && cameraX < 295;

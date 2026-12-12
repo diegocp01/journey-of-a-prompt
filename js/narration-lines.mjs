@@ -2,13 +2,13 @@
 export const narrationLines = [
   {
     "id": "intro",
-    "en": "Where does a question go after you tap Send? Follow the little envelope. We’re going all the way to the AI and back.",
-    "es": "¿Adónde va tu pregunta cuando tocas Enviar? Sigue ese sobrecito. Vamos a visitar a la inteligencia artificial y a volver contigo."
+    "en": "Can a question travel a thousand miles and still spend most of its time in one building? Follow that little envelope.",
+    "es": "¿Puede una pregunta recorrer miles de kilómetros y pasar casi todo el tiempo en un edificio? Sigue el sobre y lo verás."
   },
   {
     "id": "send",
-    "en": "See the unfinished sentence on the phone? Tap the blue arrow. Let’s see how the AI fills in the blank.",
-    "es": "¿Ves la frase a medias en el teléfono? Toca la flecha azul. Vamos a ver cómo la completa la inteligencia artificial."
+    "en": "Finish this sentence. The capital of France is... You probably know the answer. Tap the blue arrow. Let’s see how a machine does it.",
+    "es": "Completa esta frase. La capital de Francia es... Seguro que ya lo sabes. Toca la flecha azul y veamos cómo lo hace una máquina."
   },
   {
     "id": "binary",
@@ -37,8 +37,8 @@ export const narrationLines = [
   },
   {
     "id": "fiber",
-    "en": "Watch the cable open up. Those thin threads inside are glass. Flashes of light carry your question through them.",
-    "es": "Mira cómo se abre el cable. Esos hilos tan finos son de vidrio. Por ellos viaja tu pregunta en forma de destellos de luz."
+    "en": "Remember the first letter of France? Look under the armor. A laser carries your encrypted message through glass. We’re showing invisible infrared light in green.",
+    "es": "¿Recuerdas la primera letra de Francia? Mira bajo el metal. Un láser lleva el mensaje cifrado por hilos de vidrio. El verde representa la luz infrarroja."
   },
   {
     "id": "seafloor",
@@ -52,13 +52,13 @@ export const narrationLines = [
   },
   {
     "id": "security",
-    "en": "At the front door, the service checks that your request is allowed through. Now it can open your message and get to work.",
-    "es": "En la entrada, el servicio comprueba que tu solicitud tenga permiso para pasar. Ya puede abrir el mensaje y empezar a trabajar."
+    "en": "This gate is really software. The service unlocks your message and checks your request. You’re in!",
+    "es": "Esta puerta representa un programa. El servicio descifra el mensaje y revisa tu solicitud. ¡Adelante!"
   },
   {
     "id": "gpu",
     "en": "The chip does lots of little calculations at once. With clues like “capital” and “France,” the AI predicts the next word. Paris!",
-    "es": "El chip hace muchos cálculos a la vez. Con pistas como «capital» y «Francia», la inteligencia artificial predice la palabra que sigue. ¡París!"
+    "es": "Un chip hace muchos cálculos a la vez. Con pistas como capital y Francia, la inteligencia artificial predice qué sigue. En este caso, París."
   },
   {
     "id": "tokens",

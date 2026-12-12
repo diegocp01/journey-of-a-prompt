@@ -67,7 +67,7 @@ export function coastalWater(scene, sunDirection) {
     float shoal=smoothstep(.1,5.5,min(worldPosition.x-130.,250.-worldPosition.x));
     float grazing=pow(1.-theta,3.);
     float opacity=mix(.33,.98,shoal)+.60*grazing*(1.-shoal);
-    gl_FragColor=vec4(outgoingLight,opacity);
+    gl_FragColor=vec4(outgoingLight,opacity*alpha);
   `,
   );
   surface.rotation.x = -Math.PI / 2;
@@ -128,6 +128,11 @@ export function coastalWater(scene, sunDirection) {
     const coastalView = camera.position.x > 3 && camera.position.x < 302 && waterInView(camera);
     surface.visible = coastalView && camera.position.y > -0.15;
     underside.visible = coastalView && !surface.visible;
+    // At the instant of surfacing, look through the film of water. Let
+    // the reflected sky build up after the submerged cable is visible.
+    const height = camera.position.y - surface.position.y;
+    surface.material.uniforms.alpha.value = THREE.MathUtils.smoothstep(height, 0, 1.1);
+    underside.material.opacity = 0.88 * THREE.MathUtils.smoothstep(-height, 0, 1.1);
     surface.material.uniforms.time.value = t * 0.34;
     underNormal.offset.set(t * 0.012, t * 0.006);
   };

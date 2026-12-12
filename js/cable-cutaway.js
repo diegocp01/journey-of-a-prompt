@@ -17,10 +17,10 @@ const BACK = 6;          /* the inner layers run this far back inside the jacket
 /* where the camera stands for each part of the story (cam, look), relative to the scene's spot */
 export const CUT_SHOTS = {
   wide: [V(-3.4, 2.15, 5.6), V(-1.2, 1.05, 0)],
-  face: [V(3.1, 1.75, 2.3), V(0.15, H, 0)],
-  layers: [V(1.75, 1.95, 2.75), V(1.25, H, 0)],
-  core: [V(3.15, 1.62, 1.12), V(2.55, H, 0)],
-  fibres: [V(4.75, 1.47, 0.82), V(4.35, H - 0.04, 0)],
+  face: [V(2.17, 1.69, 1.95), V(-0.23, H, 0)],
+  layers: [V(2.4, 1.74, 2.45), V(1.07, H, 0)],
+  core: [V(2.98, 1.49, 1.06), V(2.23, H, 0)],
+  fibres: [V(4.12, 1.58, 0.73), V(3.9, H - 0.04, 0)],
 };
 
 function rng(seed) {
@@ -77,10 +77,20 @@ function layerGeometry(rOut, rIn, segs = 72) {
 function wireRing(count, ringR, wireR, mat, phase = 0) {
   const g = new THREE.CylinderGeometry(wireR, wireR, BACK, 14, 1, false);
   g.rotateZ(-Math.PI / 2); g.translate(-BACK / 2, 0, 0);
+  // Recessed sides of each strand pick up less indirect illumination.
+  // Bake the occlusion into this shared wire, including the bevel-like
+  // change from the polished shaft to the rougher sawn end.
+  const normal = g.attributes.normal, color = new Uint8Array(normal.count * 3);
+  for (let i = 0; i < normal.count; i++) {
+    const light = Math.abs(normal.getX(i)) > 0.8 ? 0.76 : 0.33 + 0.67 * Math.abs(normal.getY(i));
+    color.fill(Math.round(light*255), 3*i, 3*i+3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(color, 3, true));
+  mat.vertexColors = true;
   const m = new THREE.InstancedMesh(g, mat, count), d = new THREE.Object3D();
   for (let i = 0; i < count; i++) {
     const a = phase + (i / count) * TAU;
-    d.position.set(0, Math.cos(a) * ringR, Math.sin(a) * ringR); d.updateMatrix(); m.setMatrixAt(i, d.matrix);
+    d.position.set(0, Math.cos(a) * ringR, Math.sin(a) * ringR); d.rotation.x = a; d.updateMatrix(); m.setMatrixAt(i, d.matrix);
   }
   m.castShadow = true;
   return m;
@@ -152,7 +162,7 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
     /* pale, fine sand: wash most of the gravel colour out of the photo */
     sand.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(vec3(l),diffuseColor.rgb,.18)*1.1;`);
+        float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(vec3(l*.74,l*.94,l*1.24),diffuseColor.rgb,.16)*1.12;`);
     };
     addCaustics(sand, { scale: 0.62, strength: 0.75, color: 0xa8dcff });
     const m = new THREE.Mesh(g, sand); m.receiveShadow = true; root.add(m);
@@ -160,7 +170,7 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
 
   /* ---------- rocks: smooth boulders half sunk in the sand, and pebbles ---------- */
   {
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x3a4e58, roughness: 0.93, envMapIntensity: 0.4, normalMap: grainNormal(3, 0.5), normalScale: new THREE.Vector2(0.6, 0.6) });
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x39485a, roughness: 0.93, envMapIntensity: 0.4, normalMap: grainNormal(3, 0.5), normalScale: new THREE.Vector2(0.6, 0.6) });
     addCaustics(rockMat, { scale: 0.62, strength: 0.5 });
     [[-6.5, -5.2, 2.1, 1], [-9.6, -4.1, 1.15, 2], [-4.2, -6.4, 0.8, 3], [3.6, -7.5, 2.6, 4], [6.8, -4.6, 1.1, 5], [-15, 4.5, 2.4, 6], [9.5, 3.2, 1.6, 7], [-22, -9, 3.4, 8], [16, -11, 3, 9], [1.2, -3.6, 0.42, 10], [-2.8, 2.6, 0.3, 11]].forEach(([x, z, r, s]) => {
       const m = new THREE.Mesh(boulder(r, s), rockMat);
@@ -178,7 +188,7 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
 
   /* ---------- the cable's outside: red ribbed plastic, lying on the sand and rising to the cut ---------- */
   const RJ = 0.5;
-  const jacketColor = 0xaf1b16;
+  const jacketColor = 0xb51b19;
   const jacketMat = new THREE.MeshPhysicalMaterial({
     color: jacketColor, roughness: 0.42, metalness: 0.05, clearcoat: 0.27, clearcoatRoughness: 0.48,
     normalMap: ribNormal(1), normalScale: new THREE.Vector2(0.55, 0.55), envMapIntensity: 0.9,
@@ -212,13 +222,15 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
   }
   /* armour: galvanised steel wires bedded in blue tar, flush with the jacket */
   {
-    const bed = new THREE.Mesh(layerGeometry(0.455, 0.36), layerMat({ color: 0x14256e, roughness: 0.55 }));
-    const g = add(bed, 0, 0);
-    g.add(wireRing(30, 0.405, 0.041, layerMat({ color: 0x5b6878, metalness: 0.85, roughness: 0.32 })));
+    // The bedding fits UNDER the strand crowns. A solid 0.455 radius
+    // sleeve hid the steel even after the outer sheath was peeled back.
+    const bed = new THREE.Mesh(layerGeometry(0.368, 0.36), layerMat({ color: 0x18376d, roughness: 0.55 }));
+    const g = add(bed, 0.38, 0);
+    g.add(wireRing(30, 0.41, 0.042, layerMat({ color: 0x8c9bab, metalness: 0.87, roughness: 0.27 })));
   }
-  const sheath = add(new THREE.Mesh(layerGeometry(0.36, 0.335), layerMat({ color: 0x0d0f14, roughness: 0.38, clearcoat: 0.4 })), 0.14, 0);
-  const insul = add(new THREE.Mesh(layerGeometry(0.335, 0.2), layerMat({ color: 0xd9d4c3, roughness: 0.68, normalMap: grainNormal(5, 0.25), normalScale: new THREE.Vector2(0.35, 0.35) })), 1.05, 0.08);
-  const copper = add(new THREE.Mesh(layerGeometry(0.2, 0.168), layerMat({ color: 0xee995b, metalness: 0.94, roughness: 0.25 })), 1.42, 0.24);
+  const sheath = add(new THREE.Mesh(layerGeometry(0.36, 0.335), layerMat({ color: 0x0d0f14, roughness: 0.38, clearcoat: 0.4 })), 0.5, 0.035);
+  const insul = add(new THREE.Mesh(layerGeometry(0.335, 0.2), layerMat({ color: 0xd9d4c3, roughness: 0.68, normalMap: grainNormal(5, 0.25), normalScale: new THREE.Vector2(0.35, 0.35) })), 1.05, 0.12);
+  const copper = add(new THREE.Mesh(layerGeometry(0.2, 0.168), layerMat({ color: 0xf89760, metalness: 0.92, roughness: 0.21 })), 1.42, 0.24);
   {
     const steel = layerMat({ color: 0xb5c4d3, metalness: 0.93, roughness: 0.27 });
     const holder = new THREE.Group();
@@ -243,13 +255,13 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
       const c = new THREE.CatmullRomCurve3([V(-1.2, y0, z0), V(0, y0, z0), V(0.6, y0 + (y1 - y0) * 0.12, z0 + (z1 - z0) * 0.12), V(2.2, y0 + (y1 - y0) * 0.6, z0 + (z1 - z0) * 0.6), V(4.2, y1, z1)]);
       fibreCurves.push(c);
       const m = new THREE.Mesh(new THREE.TubeGeometry(c, 160, 0.0034, 8, false), new THREE.MeshPhysicalMaterial({
-        color: cols[i], roughness: 0.12, metalness: 0.1, clearcoat: 1, envMapIntensity: 1.4, clippingPlanes: [clip],
+        color: cols[i], roughness: 0.17, metalness: 0.56, clearcoat: 0.8, envMapIntensity: 0.82, clippingPlanes: [clip],
       }));
       fibreGroup.add(m);
     }
   }
   /* laser flashes: short bright dashes racing along each thread */
-  const DASH = 6, dashes = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0036, 0.07, 3, 8), new THREE.MeshBasicMaterial({ color: 0x46ff83, transparent: true, opacity: 0, toneMapped: false, depthWrite: false, clippingPlanes: [clip] }), FIB * DASH);
+  const DASH = 6, dashes = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0047, 0.084, 2, 8), new THREE.MeshBasicMaterial({ color: 0x39ff83, transparent: true, opacity: 0, toneMapped: false, depthWrite: false, clippingPlanes: [clip] }), FIB * DASH);
   dashes.frustumCulled = false; fibreGroup.add(dashes);
   const glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0x36ff74, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   glowS.scale.set(0.11, 0.11, 1); fibreGroup.add(glowS);
@@ -264,12 +276,12 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
   })();
   /* a soft cool light from the front-left, so the cut face and the metal catch highlights */
   const key = new THREE.PointLight(0xcfe6ff, 0, 14, 2); key.position.set(3.5, 3.2, 3.5); root.add(key);
-  const rim = new THREE.PointLight(0x5fa8ff, 0, 12, 2); rim.position.set(1, 2.6, -3.2); root.add(rim);
+  const rim = new THREE.PointLight(0x5fa8ff, 0, 12, 2); rim.position.set(1, 2.47, -2.36); root.add(rim);
 
   /* ---------- the story: peel (0→1) slides the layers out, fibres (0→1) grows the threads, lasers (0→1) ---------- */
   const st = { peel: 0, fibres: 0, lasers: 0 };
   const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const d = new THREE.Object3D(), tmp = V(0, 0, 0), tan = V(0, 0, 0), X = V(1, 0, 0);
+  const d = new THREE.Object3D(), tmp = V(0, 0, 0), tan = V(0, 0, 0), Y = V(0, 1, 0);
   function tick(t) {
     if (!root.visible) return;
     parts.forEach((p) => { p.g.position.x = p.out * sm(p.start, p.start + 0.38, st.peel); });
@@ -282,17 +294,32 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
       const u = ((t * (0.9 + f * 0.04) + k / DASH + f * 0.137) % 1);
       const c = fibreCurves[f], s = 0.22 + u * 0.78;
       c.getPointAt(s, tmp); c.getTangentAt(s, tan);
-      d.position.copy(tmp); d.quaternion.setFromUnitVectors(V(0, 1, 0), tan); d.scale.setScalar(on > 0.01 ? 1 : 0.0001); d.updateMatrix();
+      d.position.copy(tmp); d.quaternion.setFromUnitVectors(Y, tan); d.scale.setScalar(on > 0.01 ? 1 : 0.0001); d.updateMatrix();
       dashes.setMatrixAt(f * DASH + k, d.matrix);
     }
     dashes.instanceMatrix.needsUpdate = true;
     glowS.position.set(0.05, 0, 0); glowS.material.opacity = on * (0.35 + 0.15 * Math.sin(t * 23));
     /* drifting specks */
-    snow.position.y = -((t * 0.08) % 1) * 0.4; snow.position.x = Math.sin(t * 0.2) * 0.3;
-    key.intensity = 6; rim.intensity = 7;
+    snow.position.y = Math.cos(t * .21) * .24; snow.position.x = Math.sin(t * 0.2) * 0.3;
+    // The key travels from the cut edge to the strand bundle. Leave
+    // grazing blue highlights on the wire edges as the lens passes.
+    key.position.x = 1.55 + 2.42 * st.peel;
+    key.intensity = 5.4 - 2.15 * st.fibres;
+    rim.position.x = -0.6 + 2.1 * st.peel;
+    rim.intensity = 12 - 4 * st.fibres;
+  }
+  function focus(view, position, target) {
+    st.peel=view.peel; st.fibres=view.fibres; st.lasers=view.lasers;
+    for(let i=0;i<2;i++) {
+      const v=i===0?position:target;
+      v.copy(CUT_SHOTS.face[i]).lerp(CUT_SHOTS.layers[i],view.layers)
+        .lerp(CUT_SHOTS.core[i],view.core).lerp(CUT_SHOTS.fibres[i],view.strands);
+      v.x+=view.follow*.88;
+      v.add(CUT_AT);
+    }
   }
   return {
-    root, tick, state: st, sandH,
+    root, tick, focus, sandH,
     show: (v) => { root.visible = v; },
     reset: () => { st.peel = 0; st.fibres = 0; st.lasers = 0; },
   };

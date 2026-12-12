@@ -15,7 +15,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {coastalWater} from './coastal-water.js';
 import {appCopy} from './copy.js';
 import {createNarration} from './narration.js';
-import {cues,recapAt} from './voice-cues.mjs';
+import { cues, recapAt, fiberAt } from './voice-cues.mjs';
 import {createHand,HP} from './hand.js';
 import {addPhoneHardware} from './handset.js';
 import {createPhotoGrip} from './phone-grip.js';
@@ -34,7 +34,7 @@ import {cableCorridor} from './right-of-way.js';
 import {buildTowerHardware, dressTowerCabinet, dressRoadsideNode, dressLandingStation} from './field-equipment.js';
 import {createHomeDetails,inCottageParcel} from './home.js';
 
-import {seaY,bedHeight} from './seafloor.js';
+import {seaY,bedHeight,SUBMERGED_LAYER} from './seafloor.js';
 import {armouredCableMaterial} from './subsea-hardware.js';
 import {showChipLesson, hideChipLesson, layoutTokenControls} from './chip-lesson.js';
 import {lobbyTerrazzo, rackFront, rackRear, acceleratorRack, securityVestibule, serviceAisle, chillerGuards, facilityEntrance} from './data-center.js';
@@ -53,12 +53,14 @@ let lang=new URLSearchParams(location.search).get("lang")==="es"?"es":"en",ui=ap
 let cellularView=false;
 let current=0,sub=0,done=false,busy=false,replayed=false,subNote="",beat=-1,item=0,fin=0;
 const MODEL=4,HOME=5;
-const BEATS=[[0,6.2],[0],[0,6.2],[0,5],null,[0]];
+// Hold the time at the end of each beat until the viewer advances.
+const inspection=7.1;
+const BEATS=[[0,6.2],[0],[0,6.2],[0,inspection],null,[0]];
 /* Story times are relative to the start of the stop, including the cable cutaway. */
-const READY=[[2,10.9],[8.6],[2.4,9.65],[3.1,8.6],null,[3]];
+const READY=[[2,10.9],[8.6],[2.4,9.65],[3.1,inspection+3.6],null,[3]];
 // Caption changes share the action timeline. Do not stop a moving camera
 // while waiting for a reading-time estimate based on the translated text.
-const ITEMS=[[[3.25,6],[9.35,10.9]],[[4.35,8.6]],[[3.9],[10.7,12.95]],[[3.8],[7.4,10.55]],null,[[5.9]]];
+const ITEMS=[[[3.25,6],[9.35,10.9]],[[4.35,8.6]],[[5.8],[10.7,12.95]],[[3.65],[inspection+2.4,inspection+5.55]],null,[[5.9]]];
 const beatTimes=i=>BEATS[i];
 const $=id=>document.getElementById(id);
 const narration=createNarration($("voiceStatus"));
@@ -84,7 +86,31 @@ function at(delay,fn){tasks.push({start:clock+delay,dur:0,fn});}
 function tween(delay,dur,fn,easing){tasks.push({start:clock+delay,dur,fn,easing});}
 function clearTasks(){clearFiberZoom();landingPose=null;writingDesk?.routerSignal.setActivity(0,0);mapFade.getAnimations().forEach(a=>a.cancel());cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];gates=[];waiting=false;stepping=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;openAt=Infinity;setLegend(false);}
 /* Key for the glass fiber and false-color signal. */
-function setLegend(on){$("sizeLegend").classList.toggle("on",on);}
+let legendPhase="";
+function setLegend(on){
+  $("sizeLegend").classList.toggle("on",on);
+  legendPhase="";
+}
+// A single callout changes with the focal plane. Recall the original byte
+// before the armor opens, without implying that the bits travel unencrypted.
+function focusFiber(){
+  const t=narration.waitingForEnd?narration.playbackTime:12;
+  const view=fiberAt(lang,t);
+  cutFx.focus(view,camBase,lookGoal);
+  if(legendPhase===view.phase) return;
+  legendPhase=view.phase;
+  const l=ui.cutaway;
+  const bits=ui.bytes[ui.prompt.indexOf("F")].toString(2).padStart(8,"0");
+  const [heading,detail]={
+    byte:["F  →  "+bits,l.before],armor:[l.armor,l.protect],
+    glass:[ui.labels.fiberSize,l.diameter],signal:[ui.labels.signal,l.falseColor]
+  }[view.phase];
+  const label=$("sizeLegend");
+  label.dataset.phase=view.phase;
+  $("fiberFact").textContent=heading;
+  $("fiberDetail").textContent=detail;
+  if(!reducedMotion.matches) label.animate([{opacity:0,translate:"0 7px"},{opacity:1,translate:"0"}],{duration:260,easing:"ease-out"});
+}
 function runTasks(){
   for(const t of tasks.slice()){
     if(t.dead||clock<t.start) continue;
@@ -110,10 +136,14 @@ function skipAhead(){
    ===================================================================== */
 const canvas=$("gl"),mapFade=$("mapFade");
 const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
-// The street and globe use different scales. Dissolve from the last rendered view at the scale change.
+// Keep the actual outgoing picture. EffectComposer swaps its buffers
+// after the final pass, so writeBuffer still holds that pass's input.
+// Reuse it to snapshot a single full-screen triangle instead of drawing
+// the world, shadows and reflections twice on the transition frame.
+let frameReady=false;
 function dissolveView(){
-  if(reducedMotion.matches) return;
-  composer.render();
+  if(reducedMotion.matches || !frameReady) return;
+  outputPass.render(renderer,null,composer.writeBuffer);
   mapFade.width=canvas.width;mapFade.height=canvas.height;
   mapFade.getContext("2d").drawImage(canvas,0,0);
   mapFade.getAnimations().forEach(a=>a.cancel());
@@ -131,6 +161,7 @@ world.name='Physical journey';landscape.name='Terrestrial landscape';
 world.add(landscape);scene.add(world);
 scene.fog=new THREE.FogExp2(0xb9d3ea,.0026);
 const camera=new THREE.PerspectiveCamera(45,1,.05,1700);
+camera.layers.enable(SUBMERGED_LAYER);
 const pmrem=new THREE.PMREMGenerator(renderer);
 const roomEnv=pmrem.fromScene(new RoomEnvironment(),.04).texture;
 scene.environment=roomEnv;
@@ -190,15 +221,17 @@ function plant(id,cb){
 const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:4}));
 composer.addPass(new RenderPass(scene,camera));
 /* a camera-like soft focus, only for the close-ups of the cut cable */
-const bokeh=new BokehPass(scene,camera,{focus:3,aperture:.0045,maxblur:.009});bokeh.enabled=false;composer.addPass(bokeh);
+const bokeh=new BokehPass(scene,camera,{focus:3,aperture:.006,maxblur:.012});bokeh.enabled=false;composer.addPass(bokeh);
 const bloom=new UnrealBloomPass(new THREE.Vector2(4,4),.22,.38,1.15);
 composer.addPass(bloom);
-composer.addPass(new OutputPass());
+const outputPass=new OutputPass();
+composer.addPass(outputPass);
 const VOFF=()=>camera.aspect<1?.1:.075;
 let writingDesk,deskLight;
 function resize(){
   const w=window.innerWidth,h=window.innerHeight;
   if(!w||!h) return;
+  frameReady=false;
   renderer.setSize(w,h,false);composer.setSize(w,h);
   // Only the soft haloes need a blur pyramid. The image and lettering stay at native resolution.
   bloom.setSize(Math.ceil(renderer.domElement.width/2),Math.ceil(renderer.domElement.height/2));
@@ -319,7 +352,7 @@ const skyGroup=new THREE.Group();scene.add(skyGroup);
 
 const hemi=new THREE.HemisphereLight(0xcfe3ff,0x7d8a66,1);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff3df,3);
-const SUN_DIR=V(1,.32,-.25).normalize(),CUT_SUN=V(.45,1,.35).normalize();
+const SUN_DIR=V(1,.32,-.25).normalize(),CUT_SUN=V(.45,1,.35).normalize(),CAMPUS_SUN=V(-.57,.8,-.83).normalize();
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.04;
 sun.shadow.camera.near=1;sun.shadow.camera.far=320;
 scene.add(sun,sun.target);
@@ -340,7 +373,7 @@ const ZONES={
 };
 const zoneCur={fog:new THREE.Color(0xb9d3ea),den:.0026,sun:.55,hemi:1.25,fill:0,exp:.92,env:.5};
 const zoneCol=new THREE.Color();
-let wasSubmerged=false;
+const shallows=new THREE.Color(0x37778e);
 function zoneOf(p){
   if(p.x<-3500) return "cut";
   if(p.x<-900) return "intro";
@@ -492,10 +525,28 @@ let beacon,towerLabel;
 {
   const steel=M(0x8b929c,{m:.7,r:.5,env:.7}),tw=new THREE.Group();tw.position.set(42,0,-8);world.add(tw);
   const hw=h=>2.2-1.7*h/28,corner=(h,i)=>V([1,1,-1,-1][i]*hw(h),h,[1,-1,-1,1][i]*hw(h));
-  for(let i=0;i<4;i++){
-    beam(corner(0,i),corner(28,i),.09,steel,tw);
-    for(let l=0;l<7;l++){beam(corner(l*4+4,i),corner(l*4+4,(i+1)%4),.04,steel,tw);beam(corner(l*4,i),corner(l*4+4,(i+1)%4),.035,steel,tw);}
+  // The same lattice is visible from the desk and the cell tower shot.
+  // Draw its four legs and seven pairs of braces per side in one call.
+  const bays=7,frame=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,6),steel,4*(1+2*bays));
+  const bar=new THREE.Object3D();
+  let index=0;
+  function brace(a,b,radius){
+    const axis=b.clone().sub(a);
+    bar.position.lerpVectors(a,b,.5);
+    bar.scale.set(radius,axis.length(),radius);
+    bar.quaternion.setFromUnitVectors(UP,axis.normalize());
+    bar.updateMatrix();
+    frame.setMatrixAt(index++,bar.matrix);
   }
+  for(let i=0;i<4;i++){
+    brace(corner(0,i),corner(28,i),.09);
+    for(let l=0;l<bays;l++){
+      const end=corner(l*4+4,(i+1)%4);
+      brace(corner(l*4+4,i),end,.04);
+      brace(corner(l*4,i),end,.035);
+    }
+  }
+  frame.castShadow=true;tw.add(frame);
   cyl(.09,.09,5.4,steel,0,28.6,0,16,tw);
   buildTowerHardware(tw);
   beacon=new THREE.Mesh(new THREE.SphereGeometry(.2,12,12),E(0xff3b3b,4));beacon.position.set(0,31.5,0);tw.add(beacon);
@@ -555,7 +606,7 @@ let beacon,towerLabel;
   tap(tw,...stopTap(1));
 }
 /* a real cable with light inside: it has a body that takes the daylight, and only glows strongly in the dark */
-const cableMat=new THREE.MeshStandardMaterial({color:0x16384a,emissive:0x35d6ff,emissiveIntensity:1.5,roughness:.45,metalness:.2,envMapIntensity:.5});
+const cableMat=new THREE.MeshStandardMaterial({color:0x135768,emissive:0x20bbe4,emissiveIntensity:1.5,roughness:.32,metalness:.26,envMapIntensity:.68});
 const curves=[];
 const seaCableMat=armouredCableMaterial();
 function cable(points,r=.07,mat=cableMat,rad=6){
@@ -578,9 +629,10 @@ cable([[62,.07,-3.4],[64,.08,-2.8],[70,.1,-1.6]],.045);
 
 const seaCableRadius=.15, seaRepeaterStops=[.3,.5,.7];
 const seaCurves=[-7,0,7].map(zk=>{
-  const pts=[[120,.12,0],[126,.12,zk*.08]];
+  // A short tangent at each beach stops the cutaway cable arching above the sand.
+  const pts=[[120,.12,0],[129,.12,zk*.14]];
   for(let x=130;x<=250;x+=6){const s=Math.sin(Math.PI*(x-130)/120);pts.push([x,seaY(x)+.13,zk*(.15+.85*s)]);}
-  pts.push([256,.12,zk*.08],[262,.12,0]);
+  pts.push([251,.12,zk*.14],[262,.12,0]);
   return cable(pts,seaCableRadius,seaCableMat,14);
 });
 // The exposed verge ends at the paved campus entrance.
@@ -642,7 +694,7 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
   g.fillText(ui.labels.dc.split("").join(" "),w/2,h/2+6,w*.93);
 });
 {
-  const fac=pbr(M(0x262d3f,{r:.6,m:.2}),"concrete_wall_008",{tint:0x5d6680}),inw=pbr(M(0x1b2233,{r:.75}),"concrete_wall_008",{tint:0x4a5270}),flo=lobbyTerrazzo(),cyan=E(0x35d6ff,2.2);
+  const fac=pbr(M(0x262d3f,{r:.6,m:.2}),"concrete_wall_008",{tint:0x9ba9bd}),inw=pbr(M(0x1b2233,{r:.75}),"concrete_wall_008",{tint:0x4a5270}),flo=lobbyTerrazzo(),cyan=E(0x35d6ff,2.2);
   const campusBox=(x0,x1,y0,y1,z0,z1,mat,opts)=>bx(x0,x1,y0,y1,z0,z1,mat,{...opts,parent:campus});
   const campusCylinder=(r0,r1,h,mat,x,y,z,seg)=>cyl(r0,r1,h,mat,x,y,z,seg,campus);
   const apron=new THREE.Mesh(new THREE.PlaneGeometry(40,30),pbr(M(0x3b3f47,{r:.9}),"asphalt_02",{rough:true,repeat:[10,7.5]}));apron.rotation.x=-Math.PI/2;apron.position.set(281,-.005,0);apron.receiveShadow=true;campus.add(apron);
@@ -742,7 +794,6 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
   const gr=new THREE.Group();dataHallFittings.add(gr);
   hallBox(GX-.4,GX+.4,0,2.3,3.63,4.8,side,{parent:gr,cast:false});
   acceleratorRack(dataHallFittings,GX,chips);
-  dataHallFittings.add(label("gpu",GX,1.455,3.50,.085,{bg:"#17252c",color:"#e0e8e2",border:"#829491"}));
   for(let i=0;i<8;i++){const s=textSprite(["0.12","−0.87","0.45","0.91","−0.33","0.08","−0.52","0.67"][i],.07,{bg:"rgba(8,12,26,.6)",color:"#7dffb0",border:"rgba(125,255,176,.4)"});s.visible=false;dataHallFittings.add(s);nums.push(s);}
 }
 
@@ -750,7 +801,7 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
    THE HERO: a sealed envelope of light
    ===================================================================== */
 const hero=new THREE.Group(),heroIn=new THREE.Group();hero.add(heroIn);scene.add(hero);
-const PAPER_DAY=new THREE.Color(0xb9b09c),PAPER_DARK=new THREE.Color(0xfbf3df);
+const PAPER_DAY=new THREE.Color(0xe7d9bd),PAPER_DARK=new THREE.Color(0xfbf3df);
 let heroS=.7,heroVis=0,heroScaleOverride=null,lockOn=0,lockGoal=0,lightOn=0,lightGoal=0,heroDark=0,heroPaper,heroFlap,heroGlow;
 const lockG=new THREE.Group();
 let mapEnvelopeRim;
@@ -1171,7 +1222,7 @@ function selectAttention(f){
   });
   subNote=ui.attention(ui.tokens[f].word,ui.relations[f].label);renderHUD();
 }
-let modelPan=0, patternsVisible=false;
+let modelPan=0, patternsVisible=false, meaningExample=0;
 function modelCam(lookX,lookY,dist,dur){
   const generation=++modelPan;
   const cam=V(MX+lookX,lookY+.5,dist),look=V(MX+lookX,lookY,0);
@@ -1204,7 +1255,7 @@ window.addEventListener("resize",()=>{
 function setSub(k){
   clearTasks();
   if((k===3 && sub===2) || (k===4 && sub===3)) dissolveView();
-  sub=k;subNote="";busy=false;boost=1;heroScaleOverride=5;
+  sub=k;subNote="";meaningExample=0;busy=false;boost=1;heroScaleOverride=5;
   [...tok,...ans].forEach((s,i)=>{s.visible=i<5 && k!==3;s.position.set(xs[i],ROW_Y,0);s.scale.setScalar(1);});
   highlightTok(-1);
   ring.visible=false;chart.visible=k===3;arcGroup.visible=k===2;
@@ -1261,13 +1312,15 @@ function setSub(k){
    CAMERA RIG + TRAVEL
    ===================================================================== */
 const camBase=V(1.16,.9,.035),lookGoal=V(1.5,.845,0),lookCur=lookGoal.clone(),lookEff=V(0,0,0);
-const GPU_POSE={hero:[339.74,1.52,3.32],cam:[339.25,1.5,2.15],look:[GX,1.3,3.6]};
+// Use the die in the middle left sled as the focus for the handoff.
+const GPU_FOCUS=chips[4].getWorldPosition(V(0,0,0));
+const GPU_POSE={hero:[339.74,1.52,3.32],cam:[339.25,1.5,2.15],look:GPU_FOCUS.toArray()};
 const sealedAtPhone=[1.46,.975,-.008];
 const POSE=[
   {hero:[1.47,.99,0],cam:[1.19,1.02,.008],look:[1.5,.955,.008]},
-  {hero:sealedAtPhone,cam:[1.1,1.02,.008],look:[1.5,.955,.068]},
+  {hero:sealedAtPhone,cam:[1.115,1.02,.008],look:[1.5,.955,.044]},
   {hero:[118,3.5,0],cam:[111,6.2,3.4],look:[140,-1,0]},
-  {hero:[298,.62,0],cam:[288,3.82,4.8],look:[300,3.25,0]},
+  {hero:[298,.62,0],cam:[285,4.25,2.75],look:[300,3.32,0]},
   null,
   {hero:[1.475,1.035,-.07],cam:[1.2,1.035,.05],look:[1.5,.975,-.012]}
 ];
@@ -1380,7 +1433,13 @@ function travel(o){
     tween(0,o.dur,p=>{
       if(ec) ec.getPointAt(p,hero.position);
       if(cc) cc.getPointAt(p,camBase);
-      if(o.follow!==false){lookGoal.copy(hero.position);if(l1) lookGoal.lerp(l1,smooth(.55,1,p));}
+      if(o.follow!==false){
+        lookGoal.copy(hero.position);
+        if(l1) lookGoal.lerp(l1,smooth(.55,1,p));
+        // At aisle speed even a short spring delay can put the aim point
+        // behind the camera. Pick up the subject smoothly, then track it.
+        if(o.track) lookCur.lerpVectors(l0,lookGoal,smooth(0,.22,p));
+      }
       else if(l1) lookGoal.lerpVectors(l0,l1,p);
     },o.easing||ease);
   });
@@ -1390,19 +1449,28 @@ function travel(o){
 function rideHome(dur){
   const path=homeRoute(),length=path.getLength();
   const windowCam=V(2.26,1.52,0),windowAim=V(1.4,1.36,0);
+  const aisleCam=V(GX+.65,1.82,ROW_Y);
   tween(0,dur,t=>{
     const u=1-ease(t);
     path.getPointAt(u,hero.position);
     followCableHome(hero.position);
     const s=heroScaleAt(hero.position);
     path.getPointAt(clamp01(u+(2.6*s+.5)/length),camBase);
-    camBase.y+=.3*s;
+    // The return spline ends at the GPU, so a clamped chase offset would
+    // start directly above the envelope. Pull back along the aisle, then
+    // keep the lens below the scanner crossbar as the packet scales up.
+    camBase.y=THREE.MathUtils.lerp(camBase.y+.3*s,aisleCam.y,smooth(291,299,camBase.x));
+    camBase.lerp(aisleCam,smooth(331,339,hero.position.x));
     // Stay close to the packet when it crosses the surface. At full chase
     // distance the camera sees a reflection instead of the submerged cable.
-    const sea=smooth(116,139,hero.position.x)*(1-smooth(242,268,hero.position.x));
-    camBase.lerp(tmpV.set(hero.position.x+5.5,hero.position.y+1.9,hero.position.z+2.9),sea);
-    // The camera is upslope of the packet on the way down.
-    if(sea>0) camBase.y=Math.max(camBase.y,bedHeight(camBase.x,camBase.z)+1.65);
+    // Interpolate the chase distance on dry land. Blending the underwater
+    // and inland heights here made the lens dip back under for one frame.
+    const sea=smooth(92,126,hero.position.x)*(1-smooth(247,276,hero.position.x));
+    if(sea>0){
+      const chase=tmpV.set(hero.position.x+5.5,hero.position.y+1.9,hero.position.z+2.9);
+      chase.y=Math.max(chase.y,bedHeight(chase.x,chase.z)+1.65);
+      camBase.lerp(chase,sea);
+    }
     const approach=smooth(.74,1,t);
     camBase.lerp(windowCam,approach);
     lookGoal.copy(hero.position).lerp(windowAim,smooth(.74,.93,t));
@@ -1530,20 +1598,14 @@ const actions=[
       lookGoal.y+=.24*contact;
       lookCur.lerp(lookGoal,.5);
     };
-    const C=(k,i)=>CUT_AT.clone().add(CUT_SHOTS[k][i]);
-    const shot=(from,to,delay,dur)=>{const a0=C(from,0),a1=C(to,0),b0=C(from,1),b1=C(to,1);tween(delay,dur,p=>{camBase.lerpVectors(a0,a1,p);lookGoal.lerpVectors(b0,b1,p);},ease);};
     cutFx.reset();
-    const face=C("face",0),focus=C("face",1);
-    const approach=fiberZoom?cutawayApproach:V(0,0,0);
-    lookGoal.copy(focus);lookCur.copy(focus);
-    camBase.copy(face).add(approach);
-    tween(0,.8,p=>camBase.copy(face).addScaledVector(approach,(1-p)*(1-p)));
-    tween(.7,1.7,p=>{cutFx.state.peel=p;},ease);
-    shot("face","layers",.8,1.4);
-    shot("layers","core",2.3,1.1);
-    tween(2.5,1.3,p=>{cutFx.state.fibres=p;},ease);
-    tween(2.9,.35,p=>{cutFx.state.lasers=p;});
-    shot("core","fibres",3.4,1.4);
+    const face=CUT_AT.clone().add(CUT_SHOTS.face[0]);
+    lookGoal.copy(CUT_AT).add(CUT_SHOTS.face[1]);lookCur.copy(lookGoal);
+    camBase.copy(face);
+    if(fiberZoom){
+      camBase.add(cutawayApproach);
+      tween(0,.68,p=>camBase.copy(face).addScaledVector(cutawayApproach,(1-p)**2));
+    }
     at(6.2,()=>{
       // Pull back from the glass to the cable laid on the seabed.
       dissolveView();
@@ -1562,29 +1624,31 @@ const actions=[
   },
   ()=>{ /* data center: the door checks and unlocks, then through the hall to the chips */
     secState="checking";secTex.redraw();
-    travel({env:[[310,1.7,0]],cam:[[303.4,2.6,1.8]],look:[312,2.5,0],dur:1});
+    travel({env:[[310,1.7,0]],cam:[[296,2.5,.65],[300.5,2.12,.08],[303.4,2.45,1.3]],look:[312,2.5,0],track:true,dur:1});
     at(1,()=>{laser.visible=true;});
     tween(1,1.8,p=>{laser.position.y=3-2.7*Math.sin(Math.PI*p);});
     let sp=null,pop=0;
-    at(3,()=>{
-      laser.visible=false;secState="ok";secTex.redraw();archStrips.emissive.set(0x4ade80);lockGoal=0;
+    at(2.8,()=>{laser.visible=false;});
+    at(3.65,()=>{
+      lockGoal=0;
       sp=textSprite("“"+ui.prompt+"”",.34,{bg:"#2f6fed",color:"#fff",border:"rgba(255,255,255,.75)"});scene.add(sp);temps.push(sp);
       const W=sp.scale.x,Hh=sp.scale.y;sp.scale.set(.001,.001,1);
       tween(.15,.5,p=>{pop=Math.max(.001,p);},outBack);
-      tween(2.2,.4,p=>{pop=Math.max(.001,1-p);},ease);
+      tween(inspection-3.65+.2,.4,p=>{pop=Math.max(.001,1-p);},ease);
       tween(0,8.4,()=>{const k=pop*heroS/4;sp.scale.set(W*k,Hh*k,1);sp.position.copy(hero.position);sp.position.y+=.16*heroS;});
     });
-    at(5,()=>greenMats.forEach(m=>m.emissiveIntensity=3));
-    travel({delay:5,env:[[313.2,1.7,0],[316,1.6,2.6],[319.5,1.6,2.6],[330,1.7,2.6],GPU_POSE.hero],cam:[[306.5,2.6,-1.2],[310.9,2.4,-.4],[316,2,2.5],[326,2.1,2.5],[336,1.9,2.3],GPU_POSE.cam],look:GPU_POSE.look,dur:2});
-    chips.forEach((c,k)=>tween(6.65+k*.07,.35,p=>{c.material.emissiveIntensity=3.2*p;}));
+    at(6.45,()=>{secState="ok";secTex.redraw();archStrips.emissive.set(0x4ade80);});
+    at(inspection,()=>greenMats.forEach(m=>m.emissiveIntensity=3));
+    travel({delay:inspection,env:[[313.2,1.7,0],[316,1.6,2.6],[319.5,1.6,2.6],[330,1.7,2.6],GPU_POSE.hero],cam:[[306.5,2.3,-.48],[310.9,1.96,-.16],[313,1.86,.03],[317,1.82,2.55],[326,1.82,2.6],[336,1.68,2.4],GPU_POSE.cam],look:GPU_POSE.look,track:true,dur:2});
+    chips.forEach((c,k)=>tween(inspection+1.65+k*.07,.35,p=>{c.material.emissiveIntensity=(k===4?.92:.51)*p;}));
     // Move from the rack into the diagram once. Returning to the rack
     // between the diagram and the tokens used to reverse the camera.
     if(!reducedMotion.matches){
-      travel({delay:7,env:[[GX+.02,1.3,3.5]],cam:[[340.15,1.36,2.9],[GX-.12,1.3,3.46]],look:[GX+.1,1.27,3.6],dur:1.7,follow:false});
-      tween(7.3,.8,p=>{heroVis=1-p;});
+      travel({delay:inspection+2,env:[[GX+.02,1.3,3.5]],cam:[[GPU_FOCUS.x-.29,1.33,2.92],[GPU_FOCUS.x-.005,GPU_FOCUS.y,GPU_FOCUS.z-.105]],look:GPU_POSE.look,dur:1.41,follow:false});
+      tween(inspection+2.3,.8,p=>{heroVis=1-p;});
     }
-    at(8.2,()=>{if(sp) sp.visible=false;showChipLesson(ui,"gpu");stageFit();});
-    return 10.75;
+    at(inspection+3.34,()=>{if(sp) sp.visible=false;showChipLesson(ui,"gpu");stageFit();});
+    return inspection+5.75;
   },
   null,
   ()=>{ /* the envelope is unlocked on the phone and the whole answer lands at once */
@@ -1635,6 +1699,7 @@ function go(i,cut){
       placeAt(HOME);receiveReply("sealed");busy=false;renderHUD();return;
     }
     placeAt(-1,GPU_POSE);
+    lockGoal=lockOn=1;
     rideHome(5.4);
     at(5.4,returnOverWifi);
   }
@@ -1808,6 +1873,17 @@ function renderHUD(){
   if(isModel){
     const lesson=sub===4 && gates.length ? ui.prediction : ui.subs[sub];
     title=lesson.title;body=itemHTML(subNote||lesson.say,subNote?"note":"");
+    if(sub===1 && !subNote && meaningExample){
+      const [city,money]=ui.capitalExamples;
+      body=`<div class="meanings"><span><svg aria-hidden="true" viewBox="0 0 36 32">
+        <path d="M2 29h32M4 25h28M6 22V13m6 9v-9m6 9v-9m6 9v-9m6 9v-9M2 10h32L18 2Z"/>
+        </svg>${city}</span>`;
+      if(meaningExample===2) body+=`<span><svg aria-hidden="true" viewBox="0 0 36 32">
+        <ellipse cx="11" cy="7" rx="9" ry="4"/><path d="M2 7v16c0 2 4 4 9 4M20 7v5M2 12q2 4 11 4M2 18q2 4 9 4"/>
+        <circle cx="24" cy="20" r="10"/><path d="M27 16c-7-4-9 3-3 4s4 8-3 4m3-11v2m0 10v2"/>
+        </svg>${money}</span>`;
+      body+="</div>";
+    }
     ticks=ui.subs.map((x,i)=>`<i class="${i<=sub?"on":""}" data-sub="${i}" title="${x.name}"></i>`).join("");
   }
   else if(current===HOME&&replayed){title=ui.finale[0];body=itemHTML(ui.finale[1][fin]);}
@@ -1846,7 +1922,7 @@ function applyLanguage(){
   stops.replaceChildren(prompt,...ui.stops.map((stop,i)=>new Option(stop.name,i)));
   stops.title=ui.jump;
   paintSpeed();
-  $("lgFiber").textContent=ui.labels.fiberSize;$("lgSignal").textContent=ui.labels.signal;
+  legendPhase="";
   labels.forEach(l=>l.sp.userData.set(ui.labels[l.key]));
   introFx.setLanguage(ui);redrawPhone();dnsTex.redraw();secTex.redraw();signTex.redraw();
   rebuildWords();
@@ -1936,7 +2012,7 @@ function showsNarratedSubject(cue,zone){
     case "seafloor": return zone==="sea" && heroVis>.5;
     case "data-center": return !globe.visible && (zone==="sea" || (zone==="out" && campus.visible) || zone==="dc");
     case "security": return zone==="dc" && secState==="checking";
-    case "gpu": return (zone==="dc" && chips.some(chip=>chip.material.emissiveIntensity>1)) ||
+    case "gpu": return (zone==="dc" && chips.some(chip=>chip.material.emissiveIntensity>.16)) ||
       (!$("chipLesson").hidden && !!$("chipLesson").querySelector(".chip-flow"));
     case "tokens": return ms.visible && !$("chipLesson").hidden && !!$("chipLesson").querySelector(".token-key");
     case "meaning": return ms.visible && cells.visible && patternsVisible;
@@ -1962,9 +2038,21 @@ function frame(){
 }
 function step(dt,draw){
   amb+=dt;tickNature(amb);
-  if(introOn){introFx.tick(amb);introCam(false);}
+  if(introOn){
+    // Move into the miniature destination as the narrator asks why a
+    // thousand-mile trip spends most of its time inside one building.
+    const speech=narration.waitingForEnd?narration.playbackTime:9;
+    const push=reducedMotion.matches?0:smooth(1.6,5.1,speech)*(1-smooth(5.5,7.85,speech));
+    introFx.tick(amb,.06+.88*smooth(.18,4.62,speech));
+    introCam(false);
+    camBase.x+=push*3.5;
+    camBase.y-=push*2;
+    camBase.z*=1-.38*push;
+    lookGoal.x+=push*4.1;
+    lookGoal.y-=push*.47;
+  }
   if(replayed && !globeOn) updateRecap();
-  cutFx.tick(amb);tickCaustics(amb);
+  tickCaustics(amb);
   if(ms.visible) modelTick(amb);
   if(!waiting){
     let nc=clock+dt*Math.min(1,rate*boost);
@@ -1972,6 +2060,23 @@ function step(dt,draw){
     clock=nc;
   }
   runTasks();
+  if(current===2 && beat===0 && !fiberZoom && !globeOn) focusFiber();
+  if(current===3 && !$("chipLesson").hidden){
+    const answered=!narration.waitingForEnd||narration.playbackTime>=cues[lang].gpuAnswer;
+    $("chipLesson").classList.toggle("answered",answered);
+  }
+  if(current===MODEL && sub===1 && !subNote){
+    const time=narration.waitingForEnd?narration.playbackTime:Infinity;
+    const example=time>=cues[lang].money?2:time>=cues[lang].city?1:0;
+    if(example!==meaningExample){meaningExample=example;renderHUD();}
+  }
+  cutFx.tick(amb);
+  if(!introOn && current===0 && beat<0 && !busy && camera.aspect>=1 && !reducedMotion.matches){
+    // Move close enough to read the sentence before the guide asks for a tap.
+    const read=smooth(.26,4.2,narration.waitingForEnd?narration.playbackTime:5);
+    camBase.x=POSE[0].cam[0]+.055*read;
+    lookGoal.y=POSE[0].look[1]+.014*read;
+  }
   if(current===1 && beat<0){
     // Cut to the tower for the conditional sentence in each saved recording.
     const cellular=narration.playbackTime >= cues[lang].cellular;
@@ -2011,9 +2116,9 @@ function step(dt,draw){
   const hz=zoneOf(hero.position);
   heroDark+=((hz==="out"||hz==="room"?0:1)-heroDark)*(1-Math.exp(-dt*4));
   /* in dark places the paper is only lit enough to be seen; it shines like a light only inside the cables */
-  const shine=heroDark*lightOn*(hz==="sea"?.18:1);
+  const shine=heroDark*lightOn*(hz==="sea"?.13:.23);
   heroPaper.color.lerpColors(PAPER_DAY,PAPER_DARK,heroDark);
-  heroPaper.emissiveIntensity=.33*heroDark+.42*shine;heroFlap.color.setHex(onRoute?0x704720:0xda9a41);heroFlap.emissiveIntensity=onRoute?.04:.22+.23*heroDark+.75*shine;heroGlow.material.opacity=.04*heroDark+.46*shine;
+  heroPaper.emissiveIntensity=.11+.13*heroDark+.24*shine;heroFlap.color.setHex(onRoute?0x704720:0xda9a41);heroFlap.emissiveIntensity=onRoute?.04:.22+.23*heroDark+.75*shine;heroGlow.material.opacity=.04*heroDark+.46*shine;
   const paperScale=(1-.3*shine)*(1-.12*contact);
   heroIn.scale.setScalar(paperScale);
   heroIn.rotation.set(-.72*contact,0,Math.sin(amb*1.3)*.06*(1-contact));
@@ -2021,7 +2126,7 @@ function step(dt,draw){
   heroIn.position.set(0,.054*paperScale*contact,0).applyQuaternion(heroIn.quaternion);
   heroIn.position.y+=Math.sin(amb*2.2)*.012*(1-contact);
   flare.material.opacity=shine*.9;core.material.opacity=shine*.4;
-  heroLight.intensity=(hz==="sea"?.09:.3)*heroS*heroS*heroVis*(1+1.3*lightOn)*(.05+.3*heroDark+.65*shine);heroLight.distance=7*heroS;
+  heroLight.intensity=(hz==="sea"?.075:.135)*heroS*heroS*heroVis*(1+1.3*lightOn)*(.05+.3*heroDark+.65*shine);heroLight.distance=7*heroS;
   for(let k=TRAIL-1;k>0;k--){trailPos[k*3]=trailPos[k*3-3];trailPos[k*3+1]=trailPos[k*3-2];trailPos[k*3+2]=trailPos[k*3-1];}
   hero.position.toArray(trailPos,0);trailGeo.attributes.position.needsUpdate=true;
   trail.material.size=.055*heroS;trail.material.opacity=.5*heroVis*(.15+.85*heroDark);
@@ -2128,15 +2233,16 @@ function step(dt,draw){
   // Each miniature or explanatory stage has its own lights and scenery.
   // Skip the physical world, including its shadow casters, when it is offstage.
   zoneVis(zn);
-  // Change media at the surface. A long interpolation leaves a white veil
-  // during the fast return flight when the previous view was in daylight.
-  const submerged=zn==="sea";
-  if(submerged!==wasSubmerged) {
-    zoneCur.fog.set(Z.fog);zoneCur.den=Z.den;
-    wasSubmerged=submerged;
-  }
+  // Tie the waterline to the height of the lens. Both directions meet at
+  // the same teal and extinction at the interface, even on a fast return.
   zoneCur.fog.lerp(zoneCol.set(Z.fog),k);
-  ["den","sun","hemi","fill","exp"].forEach(key=>{zoneCur[key]+=(Z[key]-zoneCur[key])*k;});
+  for(const key of ["den","sun","hemi","fill","exp"]) zoneCur[key]+=(Z[key]-zoneCur[key])*k;
+  if(camera.position.x>=130 && camera.position.x<=250){
+    const height=camera.position.y+.15;
+    const clear=smooth(0,height<0?1.65:1.15,Math.abs(height));
+    zoneCur.fog.copy(shallows).lerp(zoneCol,clear);
+    zoneCur.den=THREE.MathUtils.lerp(.092,Z.den,clear);
+  }
   zoneCur.env+=(Z.env-zoneCur.env)*k;
   scene.environmentIntensity=zoneCur.env;
   updateWater(amb,camera);
@@ -2148,14 +2254,14 @@ function step(dt,draw){
   if(covered){world.visible=skyGroup.visible=sun.castShadow=false;}
   bloom.enabled=!covered && (zn==="intro" || zn==="cut" || zn==="dc" || zn==="sea");
   bokeh.enabled=zn==="cut";
-  if(bokeh.enabled){bokeh.uniforms.focus.value=camera.position.distanceTo(lookCur);bokeh.uniforms.aspect.value=camera.aspect;}
+  if(bokeh.enabled){bokeh.uniforms.focus.value=camera.position.distanceTo(lookGoal);bokeh.uniforms.aspect.value=camera.aspect;}
   /* cable lights are strong in the dark and quiet in daylight, where a bright glow looks painted on */
   dayK+=((zn==="out"||zn==="room"?1:0)-dayK)*k;
   cableMat.emissiveIntensity=1.5-1.15*dayK;pulses.material.emissiveIntensity=3.6-2.5*dayK;
   sun.intensity=zoneCur.sun;hemi.intensity=zoneCur.hemi;fill.intensity=zoneCur.fill;renderer.toneMappingExposure=zoneCur.exp;
   skyGroup.position.copy(camera.position);
   /* Keep the sun aimed at the scene even when its intensity fades to zero at depth. */
-  sun.target.position.copy(zn==="room"?deskFocus:focus);sun.position.copy(sun.target.position).addScaledVector(zn==="cut"?CUT_SUN:SUN_DIR,140);
+  sun.target.position.copy(zn==="room"?deskFocus:focus);sun.position.copy(sun.target.position).addScaledVector(zn==="cut"?CUT_SUN:camera.position.x>=250?CAMPUS_SUN:SUN_DIR,140);
   fill.position.copy(focus);
   fill.position.y+=zn==="model"?5:2.6;fill.position.z+=zn==="model"?7:0;
   fill.color.setHex(zn==="sea"?0x99deff:0xcfe0ff);
@@ -2190,7 +2296,7 @@ function step(dt,draw){
     updateScans(camera,renderer.domElement.height,zn==="room");
   }
   // The chip diagram lives entirely in the DOM. Its narration still needs a frame.
-  if(!chipCovered) composer.render();
+  if(!chipCovered){composer.render();frameReady=true;}
   if(revealCable) revealFiber();
   else if(fiberZoom && !globeOn){
     const autoClear=renderer.autoClear;
@@ -2234,7 +2340,7 @@ showIntro();
     zoneVis(zn);updateWater(amb,camera);
     globe.visible=camera.position.x>1900;
     extras().forEach(o=>{o.userData.warmWas??=o.visible;o.visible=zn==="model"||o.userData.warmWas;});
-    sun.target.position.copy(look);sun.position.copy(look).addScaledVector(zn==="cut"?CUT_SUN:SUN_DIR,140);sun.target.updateMatrixWorld();
+    sun.target.position.copy(look);sun.position.copy(look).addScaledVector(zn==="cut"?CUT_SUN:camera.position.x>=250?CAMPUS_SUN:SUN_DIR,140);sun.target.updateMatrixWorld();
   };
   /* Restore the intro immediately after each offscreen preparation view. */
   const restore=()=>{
