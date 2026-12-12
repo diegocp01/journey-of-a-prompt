@@ -5,6 +5,29 @@ export const cues = {
   es: { gpuAnswer: 11.06, city: 4.92, money: 7.58, cellular: 6.60, cables: 8.02, building: 5.55, returned: 9.85 }
 };
 
+// Place the Send press, cable crossing, data center and return on the
+// spoken beats. The opening previews the route before the example clock runs.
+export function introAt(language, seconds) {
+  const [send, cable, center, reply, home] = language === "es"
+    ? [1.58, 4.68, 7.16, 9.48, 12.32]
+    : [1.72, 3.94, 6.66, 8.18, 10.42];
+  const ramp = (start, end) => {
+    const u = Math.max(0, Math.min(1, (seconds - start) / (end - start)));
+    return u * u * (3 - 2 * u);
+  };
+  const arrive = center + 0.90;
+  const pullback = ramp(reply, home);
+  return {
+    phase: seconds < cable ? "phone" : seconds < center ? "ocean" : seconds < reply ? "center" : "reply",
+    pushIn: ramp(0, send + .55),
+    tap: ramp(send - .15, send + .55),
+    progress: .95 * (ramp(send, arrive) - ramp(reply + .26, home)),
+    overWater: ramp(send + .70, cable + 1.64),
+    atCenter: ramp(center - .75, arrive),
+    pullback
+  };
+}
+
 // The miniature compresses the trip. Hold the envelope at the computers
 // while the narrator explains where most of the example time went.
 export function recapAt(language, seconds) {

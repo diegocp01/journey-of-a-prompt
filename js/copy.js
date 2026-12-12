@@ -17,7 +17,14 @@ export const appCopy={
     kicker:(i,n,name)=>`Stop ${i} of ${n} · ${name}`,
     cellularTitle:"If you use mobile data",cellularSay:"The phone sends by radio to a <b>cell tower</b> on your carrier’s network.",
     next:"Next stop →",nextStep:"Next",back:"Go back one step",
-    introTitle:"Where does your prompt go?",introSay:"Five words. A thousand miles. One missing answer.",introName:"Intro",jump:"Jump to a stop",start:"Start trip",
+    introTitle:"You hit Send in ChatGPT. Then what?",
+    introSay:{
+      phone:"In this example, your prompt gets a reply in <b>20 seconds</b>.",
+      ocean:"Your prompt can cross an ocean through a <b>fiber-optic cable</b>.",
+      center:"Computers in a <b>data center</b> write the reply.",
+      reply:"How does it all fit into <b>20 seconds</b>?"
+    },
+    introName:"Intro",jump:"Jump to a stop",start:"Start trip",
     cont:"Continue",again:"Predict again",stepOf:(i,n)=>`Step ${i} of ${n}`,ready:l=>`Take your time. Tap “${l}” when you are ready.`,slow:"Slow",fast:"Fast",auto:"Auto",autoOn:"Auto-play is on: it moves on by itself. Tap to pause.",autoOff:"Auto-play: let it move on by itself",
     replay:"Replay trip",restart:"Start over",
     ...en,
@@ -80,7 +87,14 @@ export const appCopy={
     kicker:(i,n,name)=>`Parada ${i} de ${n} · ${name}`,
     cellularTitle:"Si usas datos móviles",cellularSay:"El teléfono envía la señal a una <b>antena celular</b> de tu operador.",
     next:"Siguiente parada →",nextStep:"Sigue",back:"Volver un paso",
-    introTitle:"¿Adónde va tu pregunta?",introSay:"Cinco palabras. Miles de kilómetros. Una respuesta.",introName:"Introducción",jump:"Ir a una parada",start:"Iniciar viaje",
+    introTitle:"Tocas Enviar en ChatGPT. ¿Y ahora qué?",
+    introSay:{
+      phone:"En este ejemplo, recibes la respuesta en <b>20 segundos</b>.",
+      ocean:"Tu mensaje puede cruzar el océano por un <b>cable de fibra óptica</b>.",
+      center:"Las computadoras de un <b>centro de datos</b> escriben la respuesta.",
+      reply:"¿Cómo pasa todo eso en <b>20 segundos</b>?"
+    },
+    introName:"Introducción",jump:"Ir a una parada",start:"Iniciar viaje",
     cont:"Continuar",again:"Volver a predecir",stepOf:(i,n)=>`Paso ${i} de ${n}`,ready:l=>`Sin prisa. Toca “${l}” cuando quieras seguir.`,slow:"Lento",fast:"Rápido",auto:"Auto",autoOn:"Modo automático activo: avanza solo. Toca para pausar.",autoOff:"Modo automático: que avance solo",
     replay:"Repetir viaje",restart:"Volver al inicio",
     ...es,
