@@ -6,11 +6,19 @@ import { createBenthicSkates } from './benthic-skate.js';
 
 const TAU = Math.PI * 2;
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
-export const seaY = (x) => (x <= 130 || x >= 250 ? 0 : -14 * Math.sin((Math.PI * (x - 130)) / 120) ** 0.7);
 const smooth = THREE.MathUtils.smoothstep;
+const slope = x => -14 * Math.sin((Math.PI * (x - 130)) / 120) ** .7;
+const shelfEnd = slope(136);
+// The dry beach, surf and first length of cable share a sloping profile.
+// The original deep-water curve has a vertical tangent at its endpoint.
+export function seaY(x) {
+  if (x <= 130) return -.08*smooth(x,122,130) - .28*(Math.max(0,x-127)/3)**2;
+  if (x < 136) return -.36 + (shelfEnd + .36)*(x-130)/6;
+  return x >= 250 ? 0 : slope(x);
+}
 
 function cableDistance(x, z) {
-  const side = 7 * (0.15 + 0.85 * Math.sin((Math.PI * (x - 130)) / 120));
+  const side = x < 130 ? 1.05 * smooth(x,120,130) : 7 * (0.15 + 0.85 * Math.sin((Math.PI * (x - 130)) / 120));
   return Math.min(Math.abs(z), Math.abs(Math.abs(z) - side));
 }
 
@@ -18,6 +26,12 @@ export function bedHeight(x, z) {
   // Low sediment shoulders flank the three surveyed cable routes. Keep a
   // continuous contact strip for the armour, including on the coastal slopes.
   const clear = smooth(cableDistance(x, z), 0.58, 2.6);
+  if (x < 130) {
+    const edge = smooth(x,116,120);
+    const bank = .25 + .15*Math.sin(z*.68+x*.78) + .08*Math.sin(z*1.81-x*.52);
+    const dune = clear * bank * edge * (1-smooth(x,124,130));
+    return seaY(x) - .019 + dune + .026*edge*(1-smooth(x,125,130));
+  }
   const shore = smooth(Math.min(x - 130, 250 - x), 0, 9);
   const folds =
     0.19 * Math.sin(x * 0.24 + z * 0.42) + 0.12 * Math.sin(z * 0.79 - x * 0.13) + 0.052 * Math.sin(0.76 * x + 0.55 * z);
@@ -33,15 +47,19 @@ function sediment(scene) {
     uv = geometry.attributes.uv,
     colors = [];
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) + 190,
-      t = pos.getZ(i) * 2;
+    // Reuse the sediment mesh and its textures all the way up the beach.
+    const column = pos.getX(i)+60;
+    const x = column < 20 ? 116 + column*.9 : 134 + (column-20)*1.16;
+    const t = pos.getZ(i) * 2;
     // Use most of the triangles within reach of the dive camera.
     const z = Math.sign(t) * (Math.abs(t) * 22 + 328 * Math.abs(t) ** 5);
     pos.setXYZ(i, x, bedHeight(x, z), z);
     uv.setXY(i, (x + 0.07 * Math.sin(0.4 * z)) / 2.15, z / 2.15);
     const patch = 0.86 + 0.08 * Math.sin(x * 0.42 + z * 0.33) + 0.06 * Math.sin(z * 0.91 - x * 0.15);
-    const trench = 0.47 + 0.53 * smooth(cableDistance(x, z), 0.1, 0.72);
-    colors.push(patch * trench, patch * trench, patch * trench);
+    const dry = 1-smooth(x - .35*Math.sin(z*1.75),126.3,129.2);
+    const trench = .47 + .53 * smooth(cableDistance(x, z), .1, .72);
+    const value = patch * trench;
+    colors.push(value*(1+1.04*dry), value*(1+.58*dry), value*(1+.21*dry));
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
@@ -77,7 +95,7 @@ function sediment(scene) {
       diffuseColor.rgb=mix(vec3(silt*.83,silt*1.06,silt*1.08),diffuseColor.rgb,.32);
       // The three cables rest on the sediment. A narrow, continuous
       // contact shadow follows their centerlines without a shadow atlas.
-      float side=7.*(.15+.85*sin(3.14159265*(bedPoint.x-130.)/120.));
+      float side=bedPoint.x<130. ? 1.05*smoothstep(120.,130.,bedPoint.x) : 7.*(.15+.85*sin(3.14159265*(bedPoint.x-130.)/120.));
       float dist=min(abs(bedPoint.y),abs(abs(bedPoint.y)-side));
       diffuseColor.rgb*=.18+.82*smoothstep(.08,.33,dist);
       float flow=bedPoint.x*17.+bedPoint.y*5.2+2.35*sin(bedPoint.y*.85+bedPoint.x*.22)+1.7*sin(bedPoint.x*.72-bedPoint.y*.94);
@@ -474,6 +492,11 @@ function coralFan(random) {
 
 // Ground the clusters against the same relief used by the mesh. Keep rock
 // ledges alongside the route and the water in front of the lens unobstructed.
+// Only the main camera needs the submerged wildlife and terrain. The
+// Water reflection camera on layer zero looks out of the water. Even
+// clipped geometry would otherwise pay for its vertex shaders twice.
+export const SUBMERGED_LAYER = 1;
+
 export function createOceanHabitat(scene, random, instances, glow) {
   const bed = sediment(scene);
   const root = new THREE.Group();
@@ -659,10 +682,13 @@ export function createOceanHabitat(scene, random, instances, glow) {
   };
   const snow = new THREE.Points(g, snowMaterial);
   fishRoot.add(snow);
+  for (const group of [bed, root, fishRoot]) group.traverse(object => object.layers.set(SUBMERGED_LAYER));
   return (t, camera) => {
     const cameraX = camera.position.x;
     bed.visible = cameraX > 90 && cameraX < 295;
-    root.visible = fishRoot.visible = cameraX > 110 && cameraX < 270;
+    // From the beach only the sediment and shallow grass are discernible
+    // through the surface. Enable deep detail before reaching the surf.
+    root.visible = fishRoot.visible = cameraX > 124 && cameraX < 270;
     if (fishRoot.visible) {
       for (const band of bands) band.group.visible = Math.abs(band.x - cameraX) < 47;
       swim(t, camera);

@@ -8,7 +8,6 @@ button{font:inherit;color:inherit}
 .vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.28) 100%)}
 .shade{position:fixed;left:0;right:0;top:0;height:36%;pointer-events:none;background:linear-gradient(rgba(6,22,54,.62),rgba(6,22,54,.3) 50%,transparent)}
 .shade-b{position:fixed;left:0;right:0;bottom:0;height:20%;pointer-events:none;background:linear-gradient(transparent,rgba(6,18,44,.5))}
-#fade{position:fixed;inset:0;background:#e9e2ff;opacity:0;pointer-events:none}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#05060c;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:.8rem;color:#aab6d6;text-align:center;padding:20px;transition:opacity .6s ease}
 
 .top,.bottom{position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));
@@ -28,15 +27,15 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:220px;pointer
   text-shadow:0 1px 2px rgba(0,0,0,.45),0 2px 18px rgba(0,0,0,.6);pointer-events:none}
 .caption h2{margin:10px 0 8px;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;font-weight:700;letter-spacing:-.022em;
   font-size:clamp(1.75rem,3.5vw,2.9rem);line-height:1.08;color:#fff;text-wrap:balance}
-/* Cutaway key. The laser pulses are false color. */
-.size-legend{position:fixed;z-index:2;left:50%;bottom:calc(56px + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;gap:9px;padding:12px 16px;border-radius:14px;
-  background:rgba(3,15,29,.82);border:1px solid rgba(255,255,255,.16);
-  color:#e6eeff;font-weight:600;font-size:clamp(.85rem,1.4vw,1.1rem);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .5s}
-.size-legend.on{opacity:1}
-.size-legend div{display:flex;align-items:center;gap:16px}
-.size-legend i{display:block;width:clamp(22px,6vw,56px);border-radius:9px;flex:none}
-.size-legend .signal{height:4px;background:#59ff93;box-shadow:0 0 8px #00dd7280}
-.size-legend .glass{height:3px;background:#bfe9ff;box-shadow:0 0 8px rgba(160,225,255,.9)}
+/* A single in-picture measurement, clear of the navigation and title. */
+.size-legend{position:fixed;z-index:2;left:50%;bottom:max(12vh,calc(58px + env(safe-area-inset-bottom)));
+  transform:translateX(-50%);text-align:center;line-height:1.15;pointer-events:none;visibility:hidden;
+  color:#edfaff;text-shadow:0 2px 5px #07172b,0 2px 18px #07172b;width:min(94vw,42rem)}
+.size-legend.on{visibility:visible}
+.size-legend strong{display:block;letter-spacing:-.035em;font-size:clamp(1.6rem,min(5.4vw,6.4vh),4.2rem);font-weight:800}
+.size-legend span{display:block;font-weight:600;margin-top:.25em;font-size:clamp(.98rem,min(3.6vw,2.6vh),1.6rem)}
+.size-legend[data-phase=signal] strong{color:#78ffac;text-shadow:0 2px 6px #001f23,0 0 28px #00dd7270}
+@media(max-height:470px){.size-legend{bottom:10px}}
 /* the opening screen has a bigger title */
 .caption.intro{top:clamp(44px,7.5vh,78px);text-shadow:0 2px 12px #010c1d59}
 .caption.intro h2{font-size:clamp(2rem,min(5.4vw,8.2vh),4.3rem);line-height:1.05;letter-spacing:-.038em;margin-bottom:16px;max-width:15em;margin-left:auto;margin-right:auto}

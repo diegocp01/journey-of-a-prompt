@@ -397,6 +397,9 @@ export function createOceanFish(parent, bedHeight, random) {
       );
   };
   const schools = [[], []], groups = [];
+  // Both tracking shots travel on the positive-Z side of the cable, up
+  // to 3.4 m off center. Leave the lens and a swishing tail room to pass.
+  const schoolLane = (flank, z) => flank * ((flank > 0 ? 5 : 1.8) + Math.abs(z) * .86);
   // Each group follows a fresh series of waypoints. Joining at their midpoints
   // gives consecutive curves the same tangent, even as the next turn changes.
   function addGroup(x, z, deep, count, clearance) {
@@ -411,7 +414,7 @@ export function createOceanFish(parent, bedHeight, random) {
       last.lerp(knot,.5), knot, knot.clone().lerp(next,.5)
     );
     curve.arcLengthDivisions = 24;
-    const group = { curve, next, waypoint, deep, distance: 0,
+    const group = { curve, next, waypoint, deep, flank:z<0?-1:1, distance: 0,
       speed: deep ? .24 : .67, desiredSpeed: deep ? .24 : .67,
       center: curve.getPoint(0), heading: 0 };
     groups.push(group);
@@ -422,7 +425,7 @@ export function createOceanFish(parent, bedHeight, random) {
       const side = count === 1 ? 0 : (Math.floor(j / 3) - (Math.ceil(count/3)-1)/2) * .93 + random() * .25;
       const vertical = (random() - .5) * .56;
       const px = group.center.x + Math.cos(group.heading)*along - Math.sin(group.heading)*side;
-      const pz = group.center.z + Math.sin(group.heading)*along + Math.cos(group.heading)*side;
+      const pz = schoolLane(group.flank,group.center.z + Math.sin(group.heading)*along + Math.cos(group.heading)*side);
       const py = Math.min(-.35,bedHeight(px,pz)+group.center.y+vertical);
       schools[deep ? 1 : 0].push({ group, along, side, vertical,
         pos:new THREE.Vector3(px,py,pz), yaw:group.heading, pitch:0, bank:0,
@@ -489,7 +492,8 @@ export function createOceanFish(parent, bedHeight, random) {
           f.nextWander = 1.8 + random()*4.5;
         }
         const targetX=group.center.x+c*f.along-s*(f.side+f.wander);
-        const targetZ=group.center.z+s*f.along+c*(f.side+f.wander);
+        const z=group.center.z+s*f.along+c*(f.side+f.wander);
+        const targetZ=schoolLane(group.flank,z);
         const gain=1-Math.exp(-dt*f.reaction);
         const dx=(targetX-f.pos.x)*gain, dz=(targetZ-f.pos.z)*gain;
         f.pos.x+=dx; f.pos.z+=dz;

@@ -92,6 +92,9 @@ function tokenDiagram(ui, onSelect) {
     word.textContent = token.word;
     id.textContent = token.id;
     drawBarcode(bars, token.id);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      ticket.animate([{opacity:.65, translate:'0 -6px'}, {opacity:1, translate:'0 0'}], {duration:200, easing:'ease-out'});
+    }
     onSelect(index);
   }
   select(3);
@@ -123,6 +126,7 @@ export function layoutTokenControls(tokens, camera) {
 }
 
 export function showChipLesson(ui, mode, onSelect) {
+  lesson.classList.remove('answered');
   lesson.dataset.mode = mode;
   lesson.replaceChildren(mode === 'gpu' ? chipDiagram(ui) : tokenDiagram(ui, onSelect));
   lesson.hidden = false;

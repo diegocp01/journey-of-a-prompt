@@ -2,13 +2,13 @@
 export const narrationLines = [
   {
     "id": "intro",
-    "en": "Where does a question go after you tap Send? Follow the little envelope. We’re going all the way to the AI and back.",
-    "es": "¿Adónde va tu pregunta cuando tocas Enviar? Sigue ese sobrecito. Vamos a visitar a la inteligencia artificial y a volver contigo."
+    "en": "Can a question travel a thousand miles and still spend most of its time in one building? Follow that little envelope.",
+    "es": "¿Puede una pregunta recorrer miles de kilómetros y pasar casi todo el tiempo en un edificio? Sigue el sobre y lo verás."
   },
   {
     "id": "send",
-    "en": "See the unfinished sentence on the phone? Tap the blue arrow. Let’s see how the AI fills in the blank.",
-    "es": "¿Ves la frase a medias en el teléfono? Toca la flecha azul. Vamos a ver cómo la completa la inteligencia artificial."
+    "en": "Finish this sentence. The capital of France is... You probably know the answer. Tap the blue arrow. Let’s see how a machine does it.",
+    "es": "Completa esta frase. La capital de Francia es... Seguro que ya lo sabes. Toca la flecha azul y veamos cómo lo hace una máquina."
   },
   {
     "id": "binary",
@@ -32,18 +32,18 @@ export const narrationLines = [
   },
   {
     "id": "route",
-    "en": "See those two dots on the globe? One is your phone. The other is where a computer will work on your question.",
-    "es": "¿Ves los dos puntos en el mapa? Uno es tu teléfono. En el otro hay una computadora que va a preparar la respuesta."
+    "en": "Let’s follow that envelope out of the neighborhood. Pull back a little farther, and you can see both ends of the trip. One dot is your phone in Florida. The other is a data center in New York.",
+    "es": "Sigamos el sobre mientras sale del barrio. Si nos alejamos un poco más, vemos el viaje completo. Un punto es tu teléfono en Florida. El otro es un centro de datos en Nueva York."
   },
   {
     "id": "fiber",
-    "en": "Watch the cable open up. Those thin threads inside are glass. Flashes of light carry your question through them.",
-    "es": "Mira cómo se abre el cable. Esos hilos tan finos son de vidrio. Por ellos viaja tu pregunta en forma de destellos de luz."
+    "en": "What if the computers were overseas? Follow the red cable from the beach, down into the water. Let’s peek inside. Under that armor, lasers send your message through strands of glass. We’re showing invisible infrared light in green.",
+    "es": "¿Y si las computadoras estuvieran al otro lado del mar? Sigue el cable rojo desde la playa hasta el fondo. Miremos dentro. Bajo esa armadura, un láser envía tu mensaje por fibras de vidrio. El verde representa la luz infrarroja, que no podemos ver."
   },
   {
     "id": "seafloor",
-    "en": "Follow the envelope past the fish. It marks your message’s path. Inside that cable on the ocean floor, light carries it to the other side.",
-    "es": "Sigue el sobre que pasa junto a los peces. Marca el camino del mensaje. Dentro de ese cable, la luz lo lleva al otro lado del océano."
+    "en": "See the envelope racing past the fish? The cable stays put on the ocean floor. It's the light inside that moves. The red lines on the globe show how cables link continents.",
+    "es": "Mira el sobre entre los peces. El cable no se mueve del fondo del mar. ¡Lo que viaja es la luz! Las líneas rojas del mapa muestran cómo los cables unen continentes."
   },
   {
     "id": "data-center",
@@ -52,17 +52,17 @@ export const narrationLines = [
   },
   {
     "id": "security",
-    "en": "At the front door, the service checks that your request is allowed through. Now it can open your message and get to work.",
-    "es": "En la entrada, el servicio comprueba que tu solicitud tenga permiso para pasar. Ya puede abrir el mensaje y empezar a trabajar."
+    "en": "This gate is really software. The service unlocks your message and checks your request. You’re in!",
+    "es": "Esta puerta representa un programa. El servicio descifra el mensaje y revisa tu solicitud. ¡Adelante!"
   },
   {
     "id": "gpu",
     "en": "The chip does lots of little calculations at once. With clues like “capital” and “France,” the AI predicts the next word. Paris!",
-    "es": "El chip hace muchos cálculos a la vez. Con pistas como «capital» y «Francia», la inteligencia artificial predice la palabra que sigue. ¡París!"
+    "es": "Un chip hace muchos cálculos a la vez. Con pistas como capital y Francia, la inteligencia artificial predice qué sigue. En este caso, París."
   },
   {
     "id": "tokens",
-    "en": "Think of a cereal box at checkout. Its barcode tells the register which product you picked. A token ID does something similar for a piece of text. Tap a piece to see its number.",
+    "en": "A barcode tells the checkout scanner which cereal you picked. A token ID does something similar for a piece of text. Tap a piece to see its number.",
     "es": "Piensa en una caja de cereal. Al escanear su código de barras, la caja registradora sabe qué producto elegiste. Cada trocito de texto también tiene un número. Se llama ID de token. Toca un trocito para verlo."
   },
   {
@@ -82,18 +82,18 @@ export const narrationLines = [
   },
   {
     "id": "predict",
-    "en": "Paris goes on the end. Now the AI has a new clue for its next guess: the piece it just added.",
-    "es": "La inteligencia artificial añade París al final. Ahora tiene una pista más para elegir lo que sigue. ¡La acaba de escribir!"
+    "en": "Paris goes at the end. Now Paris is part of the sentence, so it helps the model pick what comes next.",
+    "es": "París va al final. Ahora París es parte de la frase y ayuda al modelo a elegir lo que sigue."
   },
   {
     "id": "loop",
-    "en": "There’s the City of Light! With each new piece, the AI reads the longer sentence and picks what comes next.",
-    "es": "¡Ahí está la Ciudad de la Luz! Con cada trocito nuevo, la inteligencia artificial usa la frase completa para elegir el siguiente."
+    "en": "Watch the answer grow. Each new piece helps the model predict the next one. Paris, the City of Light!",
+    "es": "Mira cómo crece la respuesta. Cada trocito ayuda al modelo a predecir el siguiente. ¡París, la Ciudad de la Luz!"
   },
   {
     "id": "home",
-    "en": "Follow the reply back to the house and through the office window. In this example, the whole answer comes back together.",
-    "es": "Sigue la respuesta hasta la casa y por la ventana del despacho. En este ejemplo, la respuesta llega toda de una vez."
+    "en": "Here comes the reply! It races back through the cable, all the way home. Your router sends it to the phone over Wi-Fi. In this example, the whole reply arrives together.",
+    "es": "¡Ya vuelve la respuesta! Viaja por el cable hasta tu casa. El router la envía a tu teléfono por wifi. En este ejemplo, llega toda de una vez."
   },
   {
     "id": "answer",

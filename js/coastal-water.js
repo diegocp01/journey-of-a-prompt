@@ -47,7 +47,7 @@ function windRipples() {
 
 export function coastalWater(scene, sunDirection) {
   const normal = windRipples();
-  const geometry = new THREE.PlaneGeometry(120, 700);
+  const geometry = new THREE.PlaneGeometry(124, 700);
   const surface = new Water(geometry, {
     textureWidth: 384,
     textureHeight: 384,
@@ -67,11 +67,28 @@ export function coastalWater(scene, sunDirection) {
     float shoal=smoothstep(.1,5.5,min(worldPosition.x-130.,250.-worldPosition.x));
     float grazing=pow(1.-theta,3.);
     float opacity=mix(.33,.98,shoal)+.60*grazing*(1.-shoal);
-    gl_FragColor=vec4(outgoingLight,opacity);
+    // Breakers follow the near beach. Blend a shallow turquoise shelf
+    // into deeper water, leaving the cables visible below the surface.
+    if (worldPosition.x < 162.) {
+      float along=worldPosition.z;
+      float across=worldPosition.x-128.7+.21*sin(along*1.9+time)+.32*sin(along*.62);
+      float shelf=1.-smoothstep(4.,33.,across);
+      outgoingLight=mix(outgoingLight,vec3(.018,.28,.34),.48*shelf);
+      if (across<4.) {
+        // Use the two slope channels of the wind field for broken foam.
+        vec2 chop=texture2D(normalSampler,worldPosition.xz*vec2(.22,.16)+time*vec2(.04,-.021)).xy-.5;
+        float crest=across*3.8+time*5.6+.56*sin(along*4.5)+1.6*noise.x;
+        float froth=smoothstep(.61,1.22,cos(crest+1.7*chop.x)+noise.y+2.7*chop.y);
+        froth*=1.-smoothstep(.04,4.,across);
+        outgoingLight=mix(outgoingLight,vec3(.92,1.,1.),.54*froth);
+        opacity=mix(opacity,.72,froth);
+      }
+    }
+    gl_FragColor=vec4(outgoingLight,opacity*alpha);
   `,
   );
   surface.rotation.x = -Math.PI / 2;
-  surface.position.set(190, -0.15, 0);
+  surface.position.set(188, -0.15, 0);
   scene.add(surface);
   // Looking upward, the wind field breaks the light entering the water.
   const underside = new THREE.Mesh(
@@ -107,8 +124,8 @@ export function coastalWater(scene, sunDirection) {
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     let input = clipA, output = clipB, count = 4;
-    input[0].set(130, -0.15, -350); input[1].set(250, -0.15, -350);
-    input[2].set(250, -0.15, 350); input[3].set(130, -0.15, 350);
+    input[0].set(126, -0.15, -350); input[1].set(250, -0.15, -350);
+    input[2].set(250, -0.15, 350); input[3].set(126, -0.15, 350);
     for (const plane of frustum.planes) {
       let n = 0, prev = input[count - 1], dPrev = plane.distanceToPoint(prev);
       for (let i = 0; i < count; i++) {
@@ -128,6 +145,11 @@ export function coastalWater(scene, sunDirection) {
     const coastalView = camera.position.x > 3 && camera.position.x < 302 && waterInView(camera);
     surface.visible = coastalView && camera.position.y > -0.15;
     underside.visible = coastalView && !surface.visible;
+    // At the instant of surfacing, look through the film of water. Let
+    // the reflected sky build up after the submerged cable is visible.
+    const height = camera.position.y - surface.position.y;
+    surface.material.uniforms.alpha.value = THREE.MathUtils.smoothstep(height, 0, 1.1);
+    underside.material.opacity = 0.88 * THREE.MathUtils.smoothstep(-height, 0, 1.1);
     surface.material.uniforms.time.value = t * 0.34;
     underNormal.offset.set(t * 0.012, t * 0.006);
   };

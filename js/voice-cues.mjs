@@ -1,0 +1,47 @@
+// Seconds into the shipped recordings. These are speech cues, independent
+// of the example timer in the corner and the speed of a device's renderer.
+export const cues = {
+  en: { gpuAnswer: 6.65, city: 3.80, money: 5.95, cellular: 5.12, cables: 6.66, building: 4.45, returned: 7.85 },
+  es: { gpuAnswer: 11.06, city: 4.92, money: 7.58, cellular: 6.60, cables: 8.02, building: 5.55, returned: 9.85 }
+};
+
+// The miniature compresses the trip. Hold the envelope at the computers
+// while the narrator explains where most of the example time went.
+export function recapAt(language, seconds) {
+  const { building, returned } = cues[language];
+  const phase = seconds < building ? 0 : seconds < returned ? 1 : 2;
+  const ease = t => {
+    t = Math.max(0, Math.min(1, t));
+    return t * t * (3 - 2 * t);
+  };
+  const out = ease(seconds / 2.6);
+  const back = ease((seconds - returned + 1.55) / 1.55);
+  return { phase, progress: .06 + .89 * (out - back) };
+}
+
+// The same physical route plays at the pace of each recording. The
+// signal reaches the shore, dives and stops at the magnified section.
+export function fiberAt(language, seconds) {
+  const [water, inside, armor, glass, infrared, end] = language === "es"
+    ? [5.82, 7.55, 9.22, 10.90, 14.70, 18.45]
+    : [4.80, 6.32, 8.10, 9.65, 13.15, 16.40];
+  const ramp = (a,b) => {
+    const u = Math.max(0, Math.min(1, (seconds-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  return {
+    phase: seconds < inside ? "shore" : seconds < armor ? "inside" :
+      seconds < glass ? "armor" : seconds < infrared ? "glass" : "signal",
+    beach: ramp(0, water),
+    dive: ramp(water-1.45, inside),
+    zoom: ramp(water+.35, inside),
+    orbit: ramp(inside+.10, armor+.16),
+    peel: ramp(armor-.17, glass+.4),
+    fibres: ramp(glass-.35, glass+1.6),
+    lasers: ramp(glass+.2, glass+1.1),
+    layers: ramp(armor, glass+.52),
+    core: ramp(glass-.28, glass+2.0),
+    strands: ramp(glass+1.25, infrared+.75),
+    follow: ramp(infrared, end)
+  };
+}

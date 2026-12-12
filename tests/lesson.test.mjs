@@ -16,9 +16,10 @@ for (const [language, lesson] of Object.entries(appCopy)) {
     // The cursor and one-byte teaching tiles require the single-byte example.
     assert.equal(lesson.bytes.length, lesson.prompt.length);
     assert.equal(lesson.bytes.length, 24);
-    const [opening, , [bits]] = lesson.stops[0].beats[0][1];
+    const [opening, example, [bits]] = lesson.stops[0].beats[0][1];
     const f = lesson.bytes[lesson.prompt.indexOf("F")].toString(2).padStart(8, "0");
-    assert.ok(opening.includes(f));
+    assert.ok(opening.includes("8 bits"));
+    assert.ok(example.includes(f));
     assert.equal(Number(bits), lesson.bytes.length * 8);
   });
 
