@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises";
 import test from "node:test";
 import { narrationLines } from "../js/narration-lines.mjs";
 import { appCopy } from "../js/copy.js";
-import { cues, fiberAt, recapAt, tokensAt } from "../js/voice-cues.mjs";
+import { cues, fiberAt, introAt, recapAt, tokensAt } from "../js/voice-cues.mjs";
 
 test("each of the 21 screens has a distinct local recording in both languages", async () => {
   assert.equal(narrationLines.length, 21);
@@ -17,6 +17,33 @@ test("each of the 21 screens has a distinct local recording in both languages", 
     }
   }
 });
+
+for (const [lang, send, crossing, arrival, reply, home] of [
+  ["en", 1.90, 5.70, 7.60, 8.80, 10.70],
+  ["es", 1.75, 6.00, 8.45, 10.10, 12.80],
+]) {
+  test(lang + " opens on ChatGPT, previews the cable, then brings the reply back", () => {
+    const at = time => introAt(lang, time);
+    const { introTitle, introSay } = appCopy[lang];
+    assert.match(introTitle, /ChatGPT/);
+    assert.match(narrationLines[0][lang].split("?")[0], /ChatGPT/);
+    assert.match(introSay.phone, /example|ejemplo/);
+    assert.match(introSay.phone, /20 (seconds|segundos)/);
+    assert.equal(at(0).phase, "phone");
+    assert.equal(at(0).progress, 0);
+    assert.ok(at(send).tap > 0 && at(send).tap < 1);
+    assert.equal(at(crossing).phase, "ocean");
+    assert.ok(at(crossing).overWater > .95 && at(crossing).atCenter === 0);
+    assert.ok(at(crossing).progress > .5 && at(crossing).progress < .8);
+    assert.equal(at(arrival).phase, "center");
+    assert.equal(at(arrival).atCenter, 1);
+    assert.equal(at(reply).phase, "reply");
+    assert.ok(at(reply).progress < at(arrival).progress);
+    assert.equal(at(home).progress, 0);
+    assert.equal(at(home).pullback, 1);
+    assert.deepEqual(at(Infinity), at(home));
+  });
+}
 
 // Sample the recorded phrases, including the lead needed to dissolve to
 // the cable map. Run the checks against playback time, not rendered frames.

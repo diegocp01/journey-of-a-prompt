@@ -12,14 +12,20 @@ function sectionGround(root) {
     indices = [],
     color = [];
   const sample = new THREE.Color();
+  const sand = new THREE.Color(0xd6af79), seabed = new THREE.Color(0x035567);
   function vertex(x, y, z, tint, shade) {
     layers.push(x, y, z);
     // Direction-independent contact shading remains in place as the model turns.
     const foot = (cx, cz, rx, rz) => Math.exp(-(((x-cx)/rx)**2 + ((z-cz)/rz)**2));
     const occlusion = y < -0.08 ? 0 : 0.66 * foot(-6.26, 0, 1.55, 0.95)
-      + 0.65 * foot(-3.83, 0.98, 0.98, 0.52) + 0.39 * foot(-2.4, 0, 0.86, 0.86)
+      + 0.65 * foot(-3.83, 0.98, 0.98, 0.52) + 0.39 * foot(-2.4, -0.64, 0.58, 0.58)
       + 0.8 * foot(6.3, 0, 2.34, 1.95);
-    sample.setHex(tint).multiplyScalar(shade * (1-occlusion));
+    // Blend sand and shallow water across the vertices of the curved coast.
+    if (tint === null) {
+      sample.setHex(0x828456).lerp(sand, THREE.MathUtils.smoothstep(-y, -.01, .075))
+        .lerp(seabed, THREE.MathUtils.smoothstep(-y, .075, .225));
+    } else sample.setHex(tint);
+    sample.multiplyScalar(shade * (1-occlusion));
     color.push(sample.r, sample.g, sample.b);
   }
   function quad(a, b, c, d, tint, shade) {
@@ -47,11 +53,9 @@ function sectionGround(root) {
         [x1, z],
         [x, z],
       ];
-      const h = depth((x + x1) / 2, (z + z1) / 2),
-        tint = h < -0.16 ? 0x035567 : h < -0.03 ? 0xd6af79 : 0x828456;
       quad(
         ...pts.map(([a, b]) => [a, depth(a, b), b]),
-        tint,
+        null,
         pts.map(([a, b]) => 0.86 + 0.14 * Math.sin(a * 5.2 + b * 0.6) * Math.cos(b * 9.1 + a * 1.9) + 0.08 * Math.sin(41*a + b*33)),
       );
     }
@@ -95,24 +99,33 @@ function sectionGround(root) {
   mesh.receiveShadow = true;
   root.add(mesh);
   // Cut face of the sea exposes the cable. Little wavelets break the reflection on its upper plane.
+  // Break up repeated highlights and taper the water into the banks.
+  // Both faces share the same height along the cut edge.
+  const surface = (x,z) => {
+    const bank = Math.min(x - shore(z, true), shore(z, false) - x);
+    const ripple = .015*Math.sin(14*z + 3*x + 1.3*Math.sin(x*4 + z*2))
+      + .008*Math.sin(8*x - 11*z + 2*Math.cos(z*3 + x));
+    return -.04 + (.19 + ripple)*THREE.MathUtils.smoothstep(bank, -.28, .18);
+  };
   const water = new THREE.PlaneGeometry(1, 3.43, 54, 30).rotateX(-Math.PI / 2);
   const p = water.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const z = p.getZ(i),
       t = p.getX(i) + 0.5,
       x = THREE.MathUtils.lerp(shore(z, true) - 0.16, shore(z, false) + 0.16, t);
-    p.setXYZ(i, x, 0.15 + 0.017 * Math.sin(x * 11 - z * 3) + 0.012 * Math.sin(z * 13 + x * 4.5), z);
+    p.setXYZ(i, x, surface(x,z), z);
   }
   water.computeVertexNormals();
   const sea = new THREE.Mesh(
     water,
     new THREE.MeshPhysicalMaterial({
       color: 0x016683,
-      roughness: 0.25,
+      roughness: 0.41,
       transparent: true,
-      opacity: 0.68,
+      opacity: 0.58,
       depthWrite: false,
-      clearcoat: 0.23,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.37,
     }),
   );
   root.add(sea);
@@ -124,7 +137,7 @@ function sectionGround(root) {
     fp.setXYZ(
       i,
       x,
-      fp.getY(i) > 0 ? 0.15 + 0.017 * Math.sin(x * 11 - z * 3) + 0.012 * Math.sin(z * 13 + x * 4.5) : depth(x, z),
+      fp.getY(i) > 0 ? surface(x,z) : depth(x, z),
       z,
     );
   }

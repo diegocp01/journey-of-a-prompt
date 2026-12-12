@@ -37,9 +37,17 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:220px;pointer
 .size-legend[data-phase=signal] strong{color:#78ffac;text-shadow:0 2px 6px #001f23,0 0 28px #00dd7270}
 @media(max-height:470px){.size-legend{bottom:10px}}
 /* the opening screen has a bigger title */
-.caption.intro{top:clamp(44px,7.5vh,78px);text-shadow:0 2px 12px #010c1d59}
-.caption.intro h2{font-size:clamp(2rem,min(5.4vw,8.2vh),4.3rem);line-height:1.05;letter-spacing:-.038em;margin-bottom:16px;max-width:15em;margin-left:auto;margin-right:auto}
-.caption.intro .ln{font-size:clamp(1.1rem,2vw,1.6rem);color:rgba(255,255,255,.86)}
+.caption.intro{top:clamp(44px,7.5vh,78px);width:min(1500px,calc(100vw - 32px));text-shadow:0 2px 12px #010c1d59}
+.caption.intro h2{font-size:clamp(1.85rem,min(4.8vw,7.3vh),4.3rem);line-height:1.05;letter-spacing:-.038em;margin:0 auto .28em}
+.caption.intro .ln{font-size:clamp(1.08rem,min(2.2vw,3.5vh),1.7rem);color:rgba(255,255,255,.92);max-width:36em;animation:none}
+@media(max-height:660px) and (orientation:portrait){
+  .caption.intro h2{font-size:clamp(1.375rem,min(7.4vw,5vh),1.8rem)}
+}
+@media(max-height:470px){
+  .caption.intro{top:28px}
+  .caption.intro h2{font-size:min(4.8vw,7.25vh)}
+  .caption.intro .ln{font-size:min(3vw,4.5vh)}
+}
 .ln{margin:0 auto;max-width:30em;font-size:clamp(1.1rem,1.75vw,1.45rem);line-height:1.32;font-weight:500;letter-spacing:-.008em;color:#fff;text-wrap:balance;animation:rise .4s ease both}
 .ln b{color:#ffd60a;font-weight:600}
 .ln.note{color:#9bd4ff}

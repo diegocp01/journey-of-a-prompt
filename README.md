@@ -2,7 +2,7 @@
 
 An interactive 3D simulation of what happens between hitting **Send** in an AI chat and getting the answer back. Made for people with no background in the internet or AI.
 
-It opens on a title screen with a small 3D model of the whole trip, then you follow one message, shown as a glowing envelope, through six stops. A clock in the corner shows the seconds so far out of 20, the total from Send to answer in this example.
+What happens when you hit **Send** in ChatGPT? The opening follows a prompt from the phone, through a possible undersea route, to a data center. A blue envelope brings the reply back. Then you explore six stops in detail. The clock tracks the 20 seconds from Send to reply in this example.
 
 1. **Your phone**: the words become 1s and 0s, then get locked.
 2. **Through the air**: Wi-Fi carries the prompt to the desk router. The home’s fiber connection carries it to the internet provider.
@@ -59,7 +59,7 @@ An internet connection is needed: the 3D engine, textures and models are loaded 
 
 The 21 English and 21 Spanish MP3s ship in `assets/narration/`. Playback uses these saved files. The tour and recording tool share the ordered scripts in `js/narration-lines.mjs`. Each lesson has a stable filename in both languages.
 
-When replacing a recording, listen through the last sentence and check the animation in that language. `js/voice-cues.mjs` stores offsets in seconds from the start of the audio. On screen 5 the tower appears when the guide switches to mobile data. On screen 8, check that the camera starts on land, follows the envelope through the surf, then zooms in on the red cable before the guide introduces the steel armor. On screen 9 the globe starts to appear just before the guide mentions the red lines. Check the Paris reveal on screen 12. On screen 13, watch the whole message split into five pieces. Each number appears next to its word. The guide reads 9029 while “capital” lights up, then introduces the term “token.” Check the city and money illustrations on screen 14 against their spoken cues. The closing miniature follows the narration on screen 21. The 20-second example timer is separate from playback time.
+When replacing a recording, listen through the last sentence and check the animation in that language. `js/voice-cues.mjs` stores offsets in seconds from the start of the audio. On screen 1, check that the Send button lights up on the spoken cue, the envelope crosses the water as the cable is mentioned and the camera pulls back for the reply. On screen 5 the tower appears when the guide switches to mobile data. On screen 8, check that the camera starts on land, follows the envelope through the surf, then zooms in on the red cable before the guide introduces the steel armor. On screen 9 the globe starts to appear just before the guide mentions the red lines. Check the Paris reveal on screen 12. On screen 13, watch the whole message split into five pieces. Each number appears next to its word. The guide reads 9029 while “capital” lights up, then introduces the term “token.” Check the city and money illustrations on screen 14 against their spoken cues. The closing miniature follows the narration on screen 21. The 20-second example timer is separate from playback time.
 
 To replace a recording, edit its script and remove that clip’s MP3. Run `node --env-file=.env.local scripts/generate-narration.mjs` with Node 22+ and a local `OPENAI_API_KEY`. The generator uses OpenAI text to speech and skips clips that already exist. For hosting, publish `index.html`, `assets/`, `js/`, and `css/`.
 

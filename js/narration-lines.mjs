@@ -2,8 +2,8 @@
 export const narrationLines = [
   {
     "id": "intro",
-    "en": "Can a question travel a thousand miles and still spend most of its time in one building? Follow that little envelope.",
-    "es": "¿Puede una pregunta recorrer miles de kilómetros y pasar casi todo el tiempo en un edificio? Sigue el sobre y lo verás."
+    "en": "What happens when you hit Send in ChatGPT? Your prompt could race through a cable under the ocean to a data center. How can the answer be back on your phone in just twenty seconds?",
+    "es": "¿Qué pasa cuando tocas Enviar en ChatGPT? Tu mensaje podría viajar por un cable bajo el océano hasta un centro de datos. ¿Cómo puede llegar la respuesta a tu teléfono en solo veinte segundos?"
   },
   {
     "id": "send",
