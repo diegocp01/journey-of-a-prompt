@@ -335,6 +335,9 @@ const stopTap=i=>[()=>current===i&&!done&&!busy,()=>mainAction()];
    SKY + LIGHT
    ===================================================================== */
 const skyGroup=new THREE.Group();scene.add(skyGroup);
+// Draw the sky after solid objects so the depth test can reject the
+// pixels hidden behind the office walls, desk and handset.
+skyGroup.renderOrder=1;
 {
   const st=canvasTex(8,512,(g,w,h)=>{
     const gr=g.createLinearGradient(0,0,0,h);
@@ -1969,12 +1972,16 @@ canvas.addEventListener("pointerup",e=>{
 
 /* what is switched on in each part of the world, from where the camera is.
    Used every frame, and by the warm-up below so it prepares exactly what each screen will draw. */
+function lookingOutOfLobby(zn){return current===HOME && zn==="dc" && camera.position.x<317;}
 function zoneVis(zn){
   const c=camera.position,Z=ZONES[zn];
   // Each miniature or explanatory stage has its own lights and scenery.
   // Skip the physical world, including its shadow casters, when it is offstage.
   world.visible=zn==="room"||zn==="out"||zn==="dc"||zn==="sea";
-  landscape.visible=zn!=="sea" && (zn!=="dc"||c.x<306);
+  // On the return flight the lens can see the sky through the open
+  // doors from inside the lobby, before it reaches the daylight zone.
+  const lookingOut=lookingOutOfLobby(zn);
+  landscape.visible=zn!=="sea" && (zn!=="dc"||c.x<306||lookingOut);
   introFx.root.visible=zn==="intro";
   if(zn==="room"&&!deskLight.visible){
     deskLight.shadow.needsUpdate=true;
@@ -1986,7 +1993,7 @@ function zoneVis(zn){
   ms.visible=zn==="model";
   scene.environment=(zn==="out"||zn==="room"||zn==="sea")&&skyEnv?skyEnv:roomEnv;
   cutFx.show(zn==="cut");
-  skyGroup.visible=zn==="out"||zn==="room";
+  skyGroup.visible=zn==="out"||zn==="room"||lookingOut;
   // Keep the shadow frustum near the hero during the low street chase.
   const street=zn==="out" && c.x>12 && c.x<115 && c.y<14;
   setShadowExt(zn==="room"?2.8:zn==="cut"?7:zn==="intro"?10:street?13:45);
@@ -2032,6 +2039,8 @@ function showsNarratedSubject(cue,zone){
 const rclock=new THREE.Clock(),tmpV=V(0,0,0),blinkers=[];
 scene.traverse(o=>{if(o.userData.blink!==undefined) blinkers.push(o);});
 let towerRing=0,first=true;
+const deskPosition=V(0,0,0),deskRotation=new THREE.Quaternion();
+let deskPaint=-Infinity;
 function frame(){
   requestAnimationFrame(frame);
   step(Math.min(.1,rclock.getDelta()),true);
@@ -2233,10 +2242,13 @@ function step(dt,draw){
   // Each miniature or explanatory stage has its own lights and scenery.
   // Skip the physical world, including its shadow casters, when it is offstage.
   zoneVis(zn);
-  // Tie the waterline to the height of the lens. Both directions meet at
-  // the same teal and extinction at the interface, even on a fast return.
-  zoneCur.fog.lerp(zoneCol.set(Z.fog),k);
+  // Let the distant skyline brighten in the doorway, while the
+  // nearby scanner and racks keep their interior lighting.
+  const exitView=lookingOutOfLobby(zn);
+  const haze=exitView?ZONES.out.fog:Z.fog;
+  zoneCur.fog.lerp(zoneCol.set(haze),exitView?1-Math.exp(-dt*12):k);
   for(const key of ["den","sun","hemi","fill","exp"]) zoneCur[key]+=(Z[key]-zoneCur[key])*k;
+  // Both directions meet at the same teal and extinction at the waterline.
   if(camera.position.x>=130 && camera.position.x<=250){
     const height=camera.position.y+.15;
     const clear=smooth(0,height<0?1.65:1.15,Math.abs(height));
@@ -2290,6 +2302,17 @@ function step(dt,draw){
 
   const revealCable=globeOn && fiberZoom?.progress===1;
   if(!draw && !revealCable) return;
+  // On a parked phone shot only ambient details are still moving.
+  // Keep the animation and speech clocks live, but refresh that idle
+  // background at 30 Hz. Even tiny changes in aim resume full rendering.
+  if(zn==="room" && world.visible){
+    if(frameReady && !busy && !narration.pendingCue && !tasks.length && !veil.visible &&
+       amb-deskPaint<1/30-.001 && camera.position.distanceToSquared(deskPosition)<1e-10 &&
+       Math.abs(camera.quaternion.dot(deskRotation))>1-1e-10) return;
+    deskPosition.copy(camera.position);
+    deskRotation.copy(camera.quaternion);
+    deskPaint=amb;
+  }else deskPaint=-Infinity;
   if(world.visible){
     camera.updateMatrixWorld();
     seaTick(amb,camera);
