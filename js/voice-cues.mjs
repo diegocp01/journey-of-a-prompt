@@ -1,8 +1,8 @@
 // Seconds into the shipped recordings. These are speech cues, independent
 // of the example timer in the corner and the speed of a device's renderer.
 export const cues = {
-  en: { gpuAnswer: 6.65, city: 3.80, money: 5.95, cellular: 5.12, cables: 8.16, building: 4.45, returned: 7.85 },
-  es: { gpuAnswer: 11.06, city: 4.92, money: 7.58, cellular: 6.60, cables: 8.24, building: 5.55, returned: 9.85 }
+  en: { gpuAnswer: 6.65, city: 3.80, money: 5.95, cellular: 5.12, cables: 6.66, building: 4.45, returned: 7.85 },
+  es: { gpuAnswer: 11.06, city: 4.92, money: 7.58, cellular: 6.60, cables: 8.02, building: 5.55, returned: 9.85 }
 };
 
 // The miniature compresses the trip. Hold the envelope at the computers
@@ -19,23 +19,29 @@ export function recapAt(language, seconds) {
   return { phase, progress: .06 + .89 * (out - back) };
 }
 
-// The globe zoom ends before speech starts. The camera then follows the
-// actual recording, even while the story clock is waiting for the next tap.
+// The same physical route plays at the pace of each recording. The
+// signal reaches the shore, dives and stops at the magnified section.
 export function fiberAt(language, seconds) {
-  const start = language === "es" ? 2.50 : 2.42;
-  const infrared = language === "es" ? 8.46 : 7.82;
+  const [water, inside, armor, glass, infrared, end] = language === "es"
+    ? [5.82, 7.55, 9.22, 10.90, 14.70, 18.45]
+    : [4.80, 6.32, 8.10, 9.65, 13.15, 16.40];
   const ramp = (a,b) => {
     const u = Math.max(0, Math.min(1, (seconds-a)/(b-a)));
     return u*u*(3-2*u);
   };
   return {
-    phase: seconds < start ? "byte" : seconds < 4.65 ? "armor" : seconds < infrared ? "glass" : "signal",
-    peel: ramp(start-.35,4.7),
-    fibres: ramp(3.85,5.7),
-    lasers: ramp(4.25,4.7),
-    layers: ramp(.05,3.96),
-    core: ramp(3.2,5.92),
-    strands: ramp(5.32,8.8),
-    follow: ramp(8.15,11.95)
+    phase: seconds < inside ? "shore" : seconds < armor ? "inside" :
+      seconds < glass ? "armor" : seconds < infrared ? "glass" : "signal",
+    beach: ramp(0, water),
+    dive: ramp(water-1.45, inside),
+    zoom: ramp(water+.35, inside),
+    orbit: ramp(inside+.10, armor+.16),
+    peel: ramp(armor-.17, glass+.4),
+    fibres: ramp(glass-.35, glass+1.6),
+    lasers: ramp(glass+.2, glass+1.1),
+    layers: ramp(armor, glass+.52),
+    core: ramp(glass-.28, glass+2.0),
+    strands: ramp(glass+1.25, infrared+.75),
+    follow: ramp(infrared, end)
   };
 }

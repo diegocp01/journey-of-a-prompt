@@ -37,13 +37,13 @@ export const narrationLines = [
   },
   {
     "id": "fiber",
-    "en": "Remember the first letter of France? Look under the armor. A laser carries your encrypted message through glass. We’re showing invisible infrared light in green.",
-    "es": "¿Recuerdas la primera letra de Francia? Mira bajo el metal. Un láser lleva el mensaje cifrado por hilos de vidrio. El verde representa la luz infrarroja."
+    "en": "What if the computers were overseas? Follow the red cable from the beach, down into the water. Let’s peek inside. Under that armor, lasers send your message through strands of glass. We’re showing invisible infrared light in green.",
+    "es": "¿Y si las computadoras estuvieran al otro lado del mar? Sigue el cable rojo desde la playa hasta el fondo. Miremos dentro. Bajo esa armadura, un láser envía tu mensaje por fibras de vidrio. El verde representa la luz infrarroja, que no podemos ver."
   },
   {
     "id": "seafloor",
-    "en": "What if the computers were across the ocean? Follow the envelope past the fish. Light carries your message inside that cable. The red lines on the globe show how cables link continents.",
-    "es": "¿Y si las computadoras estuvieran al otro lado del océano? Sigue el sobre entre los peces. La luz lleva tu mensaje por el cable. Las líneas rojas del mapa muestran cómo los cables conectan continentes."
+    "en": "See the envelope racing past the fish? The cable stays put on the ocean floor. It's the light inside that moves. The red lines on the globe show how cables link continents.",
+    "es": "Mira el sobre entre los peces. El cable no se mueve del fondo del mar. ¡Lo que viaja es la luz! Las líneas rojas del mapa muestran cómo los cables unen continentes."
   },
   {
     "id": "data-center",

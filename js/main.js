@@ -26,7 +26,7 @@ import {byteHardware} from './byte-stage.js';
 import {makeEnvelope} from './envelope.js';
 import {addEarth} from './earth.js';
 import {createIntro,INTRO_AT} from './intro.js';
-import {createCableCutaway,CUT_AT,CUT_SHOTS} from './cable-cutaway.js';
+import {createCableCutaway,CUT_AT,CUT_SHOTS,JACKET_RADIUS} from './cable-cutaway.js';
 import {tickCaustics} from './caustics.js';
 import {seaDetail,hallDetail,modelDetail} from './detail.js';
 import {createWritingDesk} from './writing-desk.js';
@@ -60,7 +60,7 @@ const BEATS=[[0,6.2],[0],[0,6.2],[0,inspection],null,[0]];
 const READY=[[2,10.9],[8.6],[2.4,9.65],[3.1,inspection+3.6],null,[3]];
 // Caption changes share the action timeline. Do not stop a moving camera
 // while waiting for a reading-time estimate based on the translated text.
-const ITEMS=[[[3.25,6],[9.35,10.9]],[[4.35,8.6]],[[5.8],[10.7,12.95]],[[3.65],[inspection+2.4,inspection+5.55]],null,[[5.9]]];
+const ITEMS=[[[3.25,6],[9.35,10.9]],[[4.35,8.6]],[[],[9.3,12.4]],[[3.65],[inspection+2.4,inspection+5.55]],null,[[5.9]]];
 const beatTimes=i=>BEATS[i];
 const $=id=>document.getElementById(id);
 const narration=createNarration($("voiceStatus"));
@@ -91,24 +91,75 @@ function setLegend(on){
   $("sizeLegend").classList.toggle("on",on);
   legendPhase="";
 }
-// A single callout changes with the focal plane. Recall the original byte
-// before the armor opens, without implying that the bits travel unencrypted.
+// Start with the live shore end of the same cable used in the seabed
+// ride. Track by arc length so the envelope stays on the sloping armor.
+function followIntoWater(view){
+  const {beach,dive,zoom}=view;
+  const distance=1.4+10*beach+23*dive;
+  const point=cablePoint;
+  cableSurfaceAt(distance/messageCableLength,point);
+  hero.position.copy(point);
+  hero.position.y+=.24*(1-onSeabed(point.x));
+  heroVis=1-smooth(.03,.63,zoom);
+  const aerial=mapZoom.material.uniforms.progress.value;
+  const pull=fiberZoom?(1-aerial)**2:0;
+  const high=(1-beach)**2;
+  camBase.set(point.x-4.35-2.9*high-3*pull,0,3.15+7*high+5*pull);
+  const clearance=camBase.x<130?0:bedHeight(camBase.x,camBase.z);
+  const overSurf=smooth(125,130,point.x)*(1-smooth(133,140,point.x));
+  camBase.y=Math.max(point.y+1.28,clearance+1.65)+6.5*high+7*pull+1.55*overSurf;
+  lookGoal.copy(point);
+  lookGoal.x+=3.2*high;
+  lookGoal.y+=.24;
+  if(zoom>0){
+    // Level the sloping cable in the frame. Match the close-up's viewing
+    // angle and apparent diameter using the cable axis, not its surface.
+    const [eye,axis]=CUT_SHOTS.jacket;
+    const scale=seaCableRadius/JACKET_RADIUS;
+    const normal=camera.up.set(-cableTangent.y,cableTangent.x,0);
+    point.addScaledVector(normal,-seaCableRadius-.012);
+    lookGoal.lerp(point,zoom);
+    point.addScaledVector(normal,(eye.y-axis.y)*scale);
+    point.z+=(eye.z-axis.z)*scale;
+    camBase.lerp(point,zoom);
+    normal.lerp(UP,1-zoom).normalize();
+  }
+  lookCur.copy(lookGoal);
+}
 function focusFiber(){
-  const t=narration.waitingForEnd?narration.playbackTime:12;
+  const t=narration.waitingForEnd?narration.playbackTime:Infinity;
   const view=fiberAt(lang,t);
-  cutFx.focus(view,camBase,lookGoal);
+  const onShore=view.phase==="shore";
+  if(onShore){
+    if(reducedMotion.matches){
+      const underwater=view.dive>.4;
+      view.beach=underwater ? 1 : 0;
+      view.dive=underwater ? .82 : 0;
+      view.zoom=0;
+    }
+    followIntoWater(view);
+  }else{
+    if(legendPhase==="shore") dissolveView(230);
+    heroVis=0;
+    if(reducedMotion.matches) view.orbit=1;
+    cutFx.focus(view,camBase,lookGoal);
+    lookCur.copy(lookGoal);
+  }
   if(legendPhase===view.phase) return;
-  legendPhase=view.phase;
   const l=ui.cutaway;
-  const bits=ui.bytes[ui.prompt.indexOf("F")].toString(2).padStart(8,"0");
-  const [heading,detail]={
-    byte:["F  →  "+bits,l.before],armor:[l.armor,l.protect],
-    glass:[ui.labels.fiberSize,l.diameter],signal:[ui.labels.signal,l.falseColor]
-  }[view.phase];
+  const captions={
+    armor:[l.armor,l.protect],glass:[ui.labels.fiberSize,l.diameter],
+    signal:[ui.labels.signal,l.falseColor]
+  };
+  const text=captions[view.phase];
+  setLegend(!!text);
+  legendPhase=view.phase;
+  renderHUD();
+  if(!text) return;
   const label=$("sizeLegend");
   label.dataset.phase=view.phase;
-  $("fiberFact").textContent=heading;
-  $("fiberDetail").textContent=detail;
+  $("fiberFact").textContent=text[0];
+  $("fiberDetail").textContent=text[1];
   if(!reducedMotion.matches) label.animate([{opacity:0,translate:"0 7px"},{opacity:1,translate:"0"}],{duration:260,easing:"ease-out"});
 }
 function runTasks(){
@@ -141,13 +192,13 @@ const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
 // Reuse it to snapshot a single full-screen triangle instead of drawing
 // the world, shadows and reflections twice on the transition frame.
 let frameReady=false;
-function dissolveView(){
+function dissolveView(duration=420){
   if(reducedMotion.matches || !frameReady) return;
   outputPass.render(renderer,null,composer.writeBuffer);
   mapFade.width=canvas.width;mapFade.height=canvas.height;
   mapFade.getContext("2d").drawImage(canvas,0,0);
   mapFade.getAnimations().forEach(a=>a.cancel());
-  mapFade.animate([{opacity:1},{opacity:0}],{duration:420,easing:"ease-out"});
+  mapFade.animate([{opacity:1},{opacity:0}],{duration,easing:"ease-out"});
 }
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:"high-performance"});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
@@ -614,7 +665,10 @@ const curves=[];
 const seaCableMat=armouredCableMaterial();
 function cable(points,r=.07,mat=cableMat,rad=6){
   const c=new THREE.CatmullRomCurve3(points.map(v3),false,"catmullrom",.4);
-  const geometry=new THREE.TubeGeometry(c,Math.max(40,points.length*14),r,rad);
+  // TubeGeometry samples by arc length. The extra shore control points
+  // shape the curve without increasing its original 350 rendered sections.
+  const sections=mat===seaCableMat ? 350 : Math.max(40,points.length*14);
+  const geometry=new THREE.TubeGeometry(c,sections,r,rad);
   if(mat===seaCableMat) geometry.computeTangents();
   const m=new THREE.Mesh(geometry,mat);world.add(m);curves.push(c);return c;
 }
@@ -633,8 +687,14 @@ cable([[62,.07,-3.4],[64,.08,-2.8],[70,.1,-1.6]],.045);
 const seaCableRadius=.15, seaRepeaterStops=[.3,.5,.7];
 const seaCurves=[-7,0,7].map(zk=>{
   // A short tangent at each beach stops the cutaway cable arching above the sand.
-  const pts=[[120,.12,0],[129,.12,zk*.14]];
-  for(let x=130;x<=250;x+=6){const s=Math.sin(Math.PI*(x-130)/120);pts.push([x,seaY(x)+.13,zk*(.15+.85*s)]);}
+  const pts=[120,124,127,128.8].map(x=>[x,seaY(x)+.13,zk*.15*smooth(120,130,x)]);
+  // Sample most densely at the waterline where the slope changes quickly.
+  const shelf=[130,131.4,133.5];
+  for(let x=136;x<=250;x+=6) shelf.push(x);
+  for(const x of shelf){
+    const spread=Math.sin(Math.PI*(x-130)/120);
+    pts.push([x,seaY(x)+.13,zk*(.15+.85*spread)]);
+  }
   pts.push([251,.12,zk*.14],[262,.12,0]);
   return cable(pts,seaCableRadius,seaCableMat,14);
 });
@@ -1589,7 +1649,7 @@ const actions=[
   },
   ()=>{ /* Reveal the cable layers, then follow the envelope along the sea floor. */
     const tmp=V(0,0,0);
-    hideGlobe();heroVis=0;setLegend(!fiberZoom);
+    hideGlobe();placeAt(2);heroDark=0;setLegend(false);
     let coastCamera;
     const rideTo=p=>{
       coastCamera.getPointAt(p,camBase);
@@ -1602,13 +1662,8 @@ const actions=[
       lookCur.lerp(lookGoal,.5);
     };
     cutFx.reset();
-    const face=CUT_AT.clone().add(CUT_SHOTS.face[0]);
-    lookGoal.copy(CUT_AT).add(CUT_SHOTS.face[1]);lookCur.copy(lookGoal);
-    camBase.copy(face);
-    if(fiberZoom){
-      camBase.add(cutawayApproach);
-      tween(0,.68,p=>camBase.copy(face).addScaledVector(cutawayApproach,(1-p)**2));
-    }
+    focusFiber();
+    for(let i=0;i<TRAIL;i++) hero.position.toArray(trailPos,i*3);
     at(6.2,()=>{
       // Pull back from the glass to the cable laid on the seabed.
       dissolveView();
@@ -1623,7 +1678,7 @@ const actions=[
       tween(2.4,.5,p=>{speedLabel.material.opacity=1-p;});
       at(2.9,()=>{speedLabel.visible=false;});
     });
-    return 13.1;
+    return 12.45;
   },
   ()=>{ /* data center: the door checks and unlocks, then through the hall to the chips */
     secState="checking";secTex.redraw();
@@ -1707,9 +1762,7 @@ function go(i,cut){
     at(5.4,returnOverWifi);
   }
 }
-// Magnify a point along the route. At the change of scale, carry the
-// outgoing map's motion through the reveal of the live cable close-up.
-const cutawayApproach=CUT_SHOTS.face[0].clone().sub(CUT_SHOTS.face[1]).multiplyScalar(1.25);
+// For the overseas example, descend to the departure coastline in Florida.
 let fiberZoom=null;
 const mapZoom=new FullScreenQuad(new THREE.ShaderMaterial({
   transparent:true,depthTest:false,depthWrite:false,
@@ -1743,7 +1796,7 @@ function descendToFiber(){
   clearTasks();
   busy=true;renderHUD();
   const start=routeProgress;
-  fiberZoom={direction:routeCurve.getPointAt(.5).normalize(),progress:0};
+  fiberZoom={direction:floridaDirection,progress:0};
   tween(0,.9,t=>{
     const p=t*t*(2-t);
     fiberZoom.progress=p;
@@ -1763,7 +1816,7 @@ function revealFiber(){
   u.progress.value=0;
   runAction();
   tween(0,.68,p=>{u.progress.value=p;});
-  at(.68,()=>{clearFiberZoom();setLegend(true);});
+  at(.68,clearFiberZoom);
 }
 function runAction(){
   busy=true;stepping=true;beat=0;item=0;boost=1;
@@ -1892,7 +1945,13 @@ function renderHUD(){
   else if(current===HOME&&replayed){title=ui.finale[0];body=itemHTML(ui.finale[1][fin]);}
   else if(b){
     title=b[0];
-    body=done&&stop.after?itemHTML(stop.after,"note"):itemHTML(b[1][Math.min(item,b[1].length-1)]);
+    if(current===2 && beat===0){
+      const c=ui.cutaway;
+      if(!legendPhase||legendPhase==="shore"){
+        title=c.shore;body=itemHTML(c.follow);
+      }else if(legendPhase==="inside"||legendPhase==="armor") body=itemHTML(c.inside);
+      else body=itemHTML(b[1][legendPhase==="signal"?1:0]);
+    }else body=done&&stop.after?itemHTML(stop.after,"note"):itemHTML(b[1][Math.min(item,b[1].length-1)]);
     if(stop.beats.length>1) ticks=stop.beats.map((x,i)=>`<i class="${i<=beat?"on":""}"></i>`).join("");
   }
   else if(current===1&&cellularView){title=ui.cellularTitle;body=itemHTML(ui.cellularSay);}
@@ -1998,7 +2057,7 @@ function zoneVis(zn){
   const street=zn==="out" && c.x>12 && c.x<115 && c.y<14;
   setShadowExt(zn==="room"?2.8:zn==="cut"?7:zn==="intro"?10:street?13:45);
   writingDesk.updateView(camera,zn==="room");
-  seaLabel.visible=zn==="sea" && current===2;
+  seaLabel.visible=zn==="sea" && current===2 && beat===1;
   campus.visible=c.x>=225 && world.visible;
   roofHardware.visible=c.x>240&&c.x<445&&zn!=="dc";
   dataHallFittings.visible=c.x>249&&c.x<410&&Math.abs(c.z)<45&&c.y<14;
@@ -2015,7 +2074,7 @@ function showsNarratedSubject(cue,zone){
     case "wireless": return zone==="room" && stageOn<.15;
     case "radio": return (zone==="room" && waveCore.visible) || (zone==="out" && heroVis>.5);
     case "route": return (zone==="out" && heroVis>.5) || (globe.visible && !webOn);
-    case "fiber": return cutFx.root.visible && !fiberZoom;
+    case "fiber": return zone==="out" && !fiberZoom && heroVis>.5;
     case "seafloor": return zone==="sea" && heroVis>.5;
     case "data-center": return !globe.visible && (zone==="sea" || (zone==="out" && campus.visible) || zone==="dc");
     case "security": return zone==="dc" && secState==="checking";
@@ -2069,7 +2128,7 @@ function step(dt,draw){
     clock=nc;
   }
   runTasks();
-  if(current===2 && beat===0 && !fiberZoom && !globeOn) focusFiber();
+  if(current===2 && beat===0 && !globeOn) focusFiber();
   if(current===3 && !$("chipLesson").hidden){
     const answered=!narration.waitingForEnd||narration.playbackTime>=cues[lang].gpuAnswer;
     $("chipLesson").classList.toggle("answered",answered);
@@ -2170,6 +2229,7 @@ function step(dt,draw){
   }
   const a=Math.min(.6,Math.max(.012,camBase.distanceTo(lookCur)*.035));
   camera.translateX(mouse.sx*a);camera.translateY(-mouse.sy*a*.6);camera.lookAt(lookCur);
+  camera.up.copy(UP); // The shoreline bank applies only to this frame.
   hero.quaternion.copy(camera.quaternion);
   hero.visible=current!==HOME || !phoneState.delivery;
   if(landingPose){
@@ -2348,7 +2408,7 @@ showIntro();
   const warmRT=new THREE.WebGLRenderTarget(64,64),look=V(0,0,0);
   const P=p=>[p.cam,p.look];
   const VIEWS=[
-    [CUT_AT.clone().add(CUT_SHOTS.face[0]).add(cutawayApproach).toArray(),CUT_AT.clone().add(CUT_SHOTS.face[1]).toArray()], /* the cut cable */
+    [CUT_AT.clone().add(CUT_SHOTS.face[0]).toArray(),CUT_AT.clone().add(CUT_SHOTS.face[1]).toArray()], /* the cut cable */
     P(POSE[0]),P(POSE[HOME]),[[1.3,1.5,.1],[2.7,1.7,0]],                    /* the phone, the room */
     [[1.54,.95,.36],[1.87,.8,.34]],[[33.2,26.7,-2.3],[42,28.4,-8]],[[57.2,3.7,2.2],[62,.31,-3.4]], /* desk router, cellular alternative, provider */
     P(POSE[2]),[[140,-3.4,2.6],[160,-10.7,0]],[[190,-11.6,3.4],[193,-13.4,0]],[[252,2.6,3],[262,1,0]], /* the shore, the sea floor */

@@ -238,6 +238,8 @@ export function landGround(scene, patches) {
     const pos=geo.attributes.position,uv=geo.attributes.uv,colors=[];
     for(let i=0;i<pos.count;i++){
       const x=pos.getX(i)+cx,z=pos.getZ(i);
+      // Tuck the grass below the sand at the near landing.
+      if(x>118 && x<=130) pos.setY(i,-.025*(x-118)**2);
       const wet=.5+.22*Math.sin(x*.105+Math.sin(z*.076)*1.9)+.22*Math.sin(z*.112+x*.072)+.06*Math.cos(x*.26-z*.19);
       base.setRGB(.76+wet*.21,.81+wet*.26,.65+wet*.19);
       colors.push(base.r,base.g,base.b);

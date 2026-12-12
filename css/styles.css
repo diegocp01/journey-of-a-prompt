@@ -34,7 +34,6 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:220px;pointer
 .size-legend.on{visibility:visible}
 .size-legend strong{display:block;letter-spacing:-.035em;font-size:clamp(1.6rem,min(5.4vw,6.4vh),4.2rem);font-weight:800}
 .size-legend span{display:block;font-weight:600;margin-top:.25em;font-size:clamp(.98rem,min(3.6vw,2.6vh),1.6rem)}
-.size-legend[data-phase=byte] strong{color:#ffd05f;font-variant-numeric:tabular-nums;letter-spacing:.035em}
 .size-legend[data-phase=signal] strong{color:#78ffac;text-shadow:0 2px 6px #001f23,0 0 28px #00dd7270}
 @media(max-height:470px){.size-legend{bottom:10px}}
 /* the opening screen has a bigger title */

@@ -11,12 +11,15 @@ import { addCaustics } from './caustics.js';
 export const CUT_AT = new THREE.Vector3(-4000, 0, 0);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;
+export const JACKET_RADIUS = .5;
 const H = 1.25;          /* height of the cable's axis at the cut */
 const BACK = 6;          /* the inner layers run this far back inside the jacket */
 
 /* where the camera stands for each part of the story (cam, look), relative to the scene's spot */
 export const CUT_SHOTS = {
-  wide: [V(-3.4, 2.15, 5.6), V(-1.2, 1.05, 0)],
+  // Continue the camera move on a full length of red jacket. The cut
+  // face enters the frame only as the guide asks to look inside.
+  jacket: [V(-3.4, H+1.84, 3.13), V(-3.4, H, 0)],
   face: [V(2.17, 1.69, 1.95), V(-0.23, H, 0)],
   layers: [V(2.4, 1.74, 2.45), V(1.07, H, 0)],
   core: [V(2.98, 1.49, 1.06), V(2.23, H, 0)],
@@ -187,7 +190,7 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
   }
 
   /* ---------- the cable's outside: red ribbed plastic, lying on the sand and rising to the cut ---------- */
-  const RJ = 0.5;
+  const RJ = JACKET_RADIUS;
   const jacketColor = 0xb51b19;
   const jacketMat = new THREE.MeshPhysicalMaterial({
     color: jacketColor, roughness: 0.42, metalness: 0.05, clearcoat: 0.27, clearcoatRoughness: 0.48,
@@ -312,7 +315,8 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
     st.peel=view.peel; st.fibres=view.fibres; st.lasers=view.lasers;
     for(let i=0;i<2;i++) {
       const v=i===0?position:target;
-      v.copy(CUT_SHOTS.face[i]).lerp(CUT_SHOTS.layers[i],view.layers)
+      v.copy(CUT_SHOTS.jacket[i]).lerp(CUT_SHOTS.face[i],view.orbit)
+        .lerp(CUT_SHOTS.layers[i],view.layers)
         .lerp(CUT_SHOTS.core[i],view.core).lerp(CUT_SHOTS.fibres[i],view.strands);
       v.x+=view.follow*.88;
       v.add(CUT_AT);

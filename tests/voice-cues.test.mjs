@@ -20,8 +20,8 @@ test("each of the 21 screens has a distinct local recording in both languages", 
 // Sample the recorded phrases, including the lead needed to dissolve to
 // the cable map. Run the checks against playback time, not rendered frames.
 for (const [lang, mobile, redLines, working, finished] of [
-  ["en", 5.12, 8.56, 4.59, 7.92],
-  ["es", 6.60, 8.68, 5.70, 10.06],
+  ["en", 5.12, 7.12, 4.59, 7.92],
+  ["es", 6.60, 8.46, 5.70, 10.06],
 ]) {
   test(lang + " shows the tower and red cable map with their spoken cues", () => {
     assert.ok(Math.abs(cues[lang].cellular - mobile) < .15);
@@ -45,23 +45,40 @@ for (const [lang, mobile, redLines, working, finished] of [
   });
 }
 
-for (const [lang, armor, signal, paris, city, money] of [
-  ["en", 2.42, 7.82, 6.65, 3.80, 5.95],
-  ["es", 2.50, 8.46, 11.06, 4.92, 7.58],
+for (const [lang, water, inside, armor, glass, signal, paris, city, money] of [
+  ["en", 4.80, 6.32, 8.10, 9.65, 13.15, 6.65, 3.80, 5.95],
+  ["es", 5.82, 7.55, 9.22, 10.90, 14.70, 11.06, 4.92, 7.58],
 ]) {
+  const at = seconds => fiberAt(lang, seconds);
+  test(lang + " follows the cable across the beach and underwater before magnifying it", () => {
+    assert.equal(at(0).phase, "shore");
+    assert.equal(at(0).beach, 0);
+    assert.equal(at(0).dive, 0);
+    assert.equal(at(water).beach, 1);
+    assert.ok(at(water).dive > .3 && at(water).dive < .65);
+    assert.equal(at(water).zoom, 0);
+    const approach = at(water + .95);
+    assert.equal(approach.phase, "shore");
+    assert.ok(approach.dive > at(water).dive);
+    assert.ok(approach.zoom > 0 && approach.zoom < 1);
+    const close = at(inside);
+    assert.equal(close.dive, 1);
+    assert.equal(close.zoom, 1);
+    assert.equal(close.phase, "inside");
+    assert.equal(close.orbit, 0);
+    assert.equal(close.peel, 0);
+  });
+
   test(lang + " opens the armor, shows the glass and follows the infrared signal", () => {
-    const at = seconds => fiberAt(lang, seconds);
-    assert.equal(at(0).phase, "byte");
     assert.equal(at(armor).phase, "armor");
-    assert.equal(at(5).phase, "glass");
+    assert.ok(at(armor).peel > 0 && at(armor).peel < at(glass).peel);
+    assert.equal(at(armor).lasers, 0);
+    assert.equal(at(glass).phase, "glass");
+    assert.equal(at(glass + 1.8).peel, 1);
+    assert.equal(at(glass + 1.8).lasers, 1);
     assert.equal(at(signal).phase, "signal");
-    assert.equal(at(0).peel, 0);
-    assert.ok(at(armor).peel > 0 && at(armor).peel < at(4).peel);
-    assert.equal(at(4).lasers, 0);
-    assert.equal(at(5).peel, 1);
-    assert.equal(at(5).lasers, 1);
-    assert.equal(at(12).follow, 1);
-    assert.deepEqual(at(Infinity), at(12));
+    assert.equal(at(20).follow, 1);
+    assert.deepEqual(at(Infinity), at(20));
   });
 
   test(lang + " reveals Paris and the two meanings of capital on the spoken words", () => {

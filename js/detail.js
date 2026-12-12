@@ -1,7 +1,7 @@
 /* Extra detail for three places: the sea floor, the inside of the data center, and the inside of the AI.
    Each function takes the shared helpers from main.js (h) and returns a function to call every frame, or nothing. */
 import * as THREE from 'three';
-import {createOceanHabitat, eelgrassTuft} from './seafloor.js';
+import {createOceanHabitat, eelgrassTuft, SUBMERGED_LAYER} from './seafloor.js';
 import {shoreEndProtection, subseaRepeaters} from './subsea-hardware.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -51,15 +51,25 @@ export function seaDetail(h) {
     const x=lo+R()*(hi-lo), z=(R()<.5?-1:1)*(1.65+R()*4.8);
     return {x,z,y:bedHeight(x,z)-.06,rot:R()*6.28,s:s0+R()*(s1-s0)};
   });
-  model('rock_09', m => scatter(coast, m, close(14, 140, 242, .6, 1.7), {cast: false}));
-  model('rock_07', m => scatter(coast, m, close(10, 140, 242, .5, 1.4), {cast: false}));
-  model('lambis_shell', m => scatter(coast, m, [...close(4, 131, 146, 1.2, 2.2), ...close(4, 234, 249, 1.2, 2.2)].map(p => ({...p, y: p.y + .1})), {cast: false}));
+  // Grass, shells and submerged rocks cannot appear in the reflection.
+  for (const bed of beds) bed.layers.set(SUBMERGED_LAYER);
+  const seabedProps = new THREE.Group();
+  coast.add(seabedProps);
+  function survey(name, positions) {
+    model(name, m => {
+      for (const mesh of scatter(seabedProps,m,positions(),{cast:false})) mesh.layers.set(SUBMERGED_LAYER);
+    });
+  }
+  survey('rock_09', () => close(14, 140, 242, .6, 1.7));
+  survey('rock_07', () => close(10, 140, 242, .5, 1.4));
+  survey('lambis_shell', () => [...close(4, 131, 146, 1.2, 2.2), ...close(4, 234, 249, 1.2, 2.2)].map(p => ({...p, y: p.y + .1})));
   subseaRepeaters(coast, seaCurves, seaRepeaterStops);
   shoreEndProtection(coast, seaCurves);
   const habitatTick=createOceanHabitat(scene,R,copies,GLOW);
   return (t,camera)=>{
     const x=camera.position.x;
     coast.visible=x>83 && x<295;
+    seabedProps.visible=x>124;
     beds[0].visible=x<181; beds[1].visible=x>199;
     sway.value=t;
     habitatTick(t,camera);
