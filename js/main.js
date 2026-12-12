@@ -15,7 +15,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {coastalWater} from './coastal-water.js';
 import {appCopy} from './copy.js';
 import {createNarration} from './narration.js';
-import { cues, recapAt, fiberAt } from './voice-cues.mjs';
+import { cues, recapAt, fiberAt, tokensAt } from './voice-cues.mjs';
 import {createHand,HP} from './hand.js';
 import {addPhoneHardware} from './handset.js';
 import {createPhotoGrip} from './phone-grip.js';
@@ -36,7 +36,7 @@ import {createHomeDetails,inCottageParcel} from './home.js';
 
 import {seaY,bedHeight,SUBMERGED_LAYER} from './seafloor.js';
 import {armouredCableMaterial} from './subsea-hardware.js';
-import {showChipLesson, hideChipLesson, layoutTokenControls} from './chip-lesson.js';
+import {showChipLesson, hideChipLesson, updateTokenLesson, layoutTokenControls} from './chip-lesson.js';
 import {lobbyTerrazzo, rackFront, rackRear, acceleratorRack, securityVestibule, serviceAisle, chillerGuards, facilityEntrance} from './data-center.js';
 import {tokenHousing, fingerprintSockets, scoreTracks, patternBoard, displayCell} from './model-pieces.js';
 
@@ -1285,7 +1285,7 @@ function selectAttention(f){
   });
   subNote=ui.attention(ui.tokens[f].word,ui.relations[f].label);renderHUD();
 }
-let modelPan=0, patternsVisible=false, meaningExample=0;
+let modelPan=0, patternsVisible=false, meaningExample=0, tokenPhase="say";
 function modelCam(lookX,lookY,dist,dur){
   const generation=++modelPan;
   const cam=V(MX+lookX,lookY+.5,dist),look=V(MX+lookX,lookY,0);
@@ -1299,6 +1299,11 @@ function modelCam(lookX,lookY,dist,dur){
 function fitModelStage(k,dur){
   const compact=camera.aspect<.82;
   const start=xs[0]-widths[0]/2,promptEnd=xs[4]+widths[4]/2,pw=promptEnd-start;
+  if(k===0 && compact){
+    // Five word/number pairs read down the page on tall screens.
+    modelCam(0,3.6,distForWidth(5.65,8.8),dur);
+    return;
+  }
   if(k<=1){modelCam(0,1.55,distForWidth(pw+(compact?.5:3),10),dur);return;}
   if(k===2){modelCam(0,3.2,distForWidth(pw+(compact?.55:3),13.5),dur);return;}
   if(k===3){modelCam(0,2.7,distForWidth(compact?8.9:10.5),dur);return;}
@@ -1316,6 +1321,10 @@ window.addEventListener("resize",()=>{
   if(current===MODEL&&camBase.x>=900&&tok.length) fitModelStage(sub,0);
 });
 function setSub(k){
+  // On a phone the five pairs form a column. Fan it into the next
+  // lesson's sentence as the camera backs up, before showing the grids.
+  const column=k===1 && sub===0 && camera.aspect<.82 && !reducedMotion.matches
+    ? tok.map(piece=>piece.position.clone()) : null;
   clearTasks();
   if((k===3 && sub===2) || (k===4 && sub===3)) dissolveView();
   sub=k;subNote="";meaningExample=0;busy=false;boost=1;heroScaleOverride=5;
@@ -1325,14 +1334,27 @@ function setSub(k){
   stamps.forEach(s=>s.visible=k===1||k===2);
   cells.visible=k===1||k===2;setCells(()=>1);
   heroVis=0;
-  fitModelStage(k,[1.2,1.2,1.2,1.4,1.6][k]);
+  fitModelStage(k,reducedMotion.matches ? 0 : column ? .76 : [1.2,1.2,1.2,1.4,1.6][k]);
   if(k===0){
-    showChipLesson(ui,"tokens",highlightTok);
+    tokenPhase="say";
+    showChipLesson(ui,"tokens");
   }
   if(k===1){
     setCells(()=>0);
     patternsVisible=false;
-    tween(.05,.85,p=>{setCells(c=>clamp01(p*2.4-c.delay*2));patternsVisible=p>.35;});
+    if(column){
+      const row=tok.map(piece=>piece.position.clone());
+      cells.visible=false;stamps.forEach(label=>label.visible=false);
+      // Clear the adjacent columns before closing the vertical gaps.
+      tween(0,.76,p=>tok.forEach((piece,i)=>{
+        const x=THREE.MathUtils.lerp(column[i].x,row[i].x,1-(1-p)**1.4);
+        const y=THREE.MathUtils.lerp(column[i].y,row[i].y,p**4);
+        piece.position.set(x,y,0);
+        piece.scale.setScalar((i===1 ? 1.14 : 1)*(1-.14*Math.sin(Math.PI*p)));
+      }),ease);
+      at(.76,()=>{cells.visible=true;stamps.forEach(label=>label.visible=true);});
+    }
+    tween(column ? .76 : .05,.85,p=>{setCells(c=>clamp01(p*2.4-c.delay*2));patternsVisible=p>.35;});
     highlightTok(1);
   }
   if(k===2){at(.12,()=>{if(!subNote) selectAttention(3);});}
@@ -1928,7 +1950,8 @@ function renderHUD(){
   else labelTxt=nextName(current+1);
   if(isModel){
     const lesson=sub===4 && gates.length ? ui.prediction : ui.subs[sub];
-    title=lesson.title;body=itemHTML(subNote||lesson.say,subNote?"note":"");
+    title=lesson.title;
+    body=itemHTML(sub===0 ? lesson[tokenPhase] : subNote||lesson.say,subNote?"note":"");
     if(sub===1 && !subNote && meaningExample){
       const [city,money]=ui.capitalExamples;
       body=`<div class="meanings"><span><svg aria-hidden="true" viewBox="0 0 36 32">
@@ -2132,6 +2155,11 @@ function step(dt,draw){
   if(current===3 && !$("chipLesson").hidden){
     const answered=!narration.waitingForEnd||narration.playbackTime>=cues[lang].gpuAnswer;
     $("chipLesson").classList.toggle("answered",answered);
+  }
+  if(current===MODEL && sub===0){
+    const cue=tokensAt(lang,narration.waitingForEnd?narration.playbackTime:Infinity);
+    if(cue.phase!==tokenPhase){tokenPhase=cue.phase;renderHUD();}
+    updateTokenLesson(tok,xs,ROW_Y,camera.aspect<.82,cue,reducedMotion.matches);
   }
   if(current===MODEL && sub===1 && !subNote){
     const time=narration.waitingForEnd?narration.playbackTime:Infinity;

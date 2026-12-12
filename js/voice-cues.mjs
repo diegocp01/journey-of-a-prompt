@@ -45,3 +45,21 @@ export function fiberAt(language, seconds) {
     follow: ramp(infrared, end)
   };
 }
+
+// Reveal the example before naming the concept. Each language uses its
+// own recording clock so a slow frame or a pause cannot advance the lesson.
+export function tokensAt(language, seconds) {
+  const [split, numbers, capital, token] = language === "es"
+    ? [2.22, 3.84, 6.32, 10.4]
+    : [1.15, 2.60, 4.60, 7.36];
+  const ramp = (a,b) => {
+    const t = Math.max(0, Math.min(1, (seconds-a)/(b-a)));
+    return t*t*(3-2*t);
+  };
+  return {
+    phase: seconds < numbers ? "say" : seconds < token ? "numbers" : "token",
+    split: ramp(split, numbers-.18),
+    reveal: ramp(numbers+.15, capital-.22),
+    example: seconds >= capital && seconds < token
+  };
+}
