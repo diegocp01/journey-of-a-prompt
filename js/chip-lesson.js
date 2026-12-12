@@ -47,94 +47,106 @@ function chipDiagram(ui) {
   return flow;
 }
 
-// A checkout-style label encodes the example ID in Code 39. The model uses the number.
-function drawBarcode(canvas, id) {
-  const digits = [0x034, 0x121, 0x061, 0x160, 0x031, 0x130, 0x070, 0x025, 0x124, 0x064];
-  const patterns = [0x094, ...String(id).split('').map(digit => digits[Number(digit)]), 0x094];
-  canvas.width = 20 + patterns.length * 16 - 1;
-  canvas.height = 26;
-  const ink = canvas.getContext('2d');
-  ink.fillStyle = '#232323';
-  let x = 10;
-  for (const pattern of patterns) {
-    for (let bit = 8; bit >= 0; bit--) {
-      const width = pattern & (1 << bit) ? 3 : 1;
-      if (bit % 2 === 0) ink.fillRect(x, 0, width, canvas.height);
-      x += width;
-    }
-    x++;
-  }
-}
-
-let tokenKeys = [];
-function tokenDiagram(ui, onSelect) {
-  const pieces = node('div', 'token-pieces');
-  pieces.setAttribute('role', 'group');
-  pieces.setAttribute('aria-label', ui.chipLesson.pieces);
-  const ticket = node('div', 'token-ticket');
-  ticket.setAttribute('aria-live', 'polite');
-  ticket.setAttribute('aria-atomic', 'true');
-  const word = node('strong', 'token-value');
-  const id = node('span', 'token-number');
-  const bars = node('canvas', 'token-bars');
-  bars.setAttribute('aria-hidden', 'true');
-  ticket.append(word, bars, node('span', 'token-id-label', ui.chipLesson.id), id);
-  tokenKeys = ui.tokens.map((token, i) => {
-    const button = node('button', 'token-key', token.word);
-    button.type = 'button';
-    button.addEventListener('click', () => select(i));
-    pieces.append(button);
-    return button;
-  });
-  function select(index) {
-    const token = ui.tokens[index];
-    tokenKeys.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
-    word.textContent = token.word;
-    id.textContent = token.id;
-    drawBarcode(bars, token.id);
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      ticket.animate([{opacity:.65, translate:'0 -6px'}, {opacity:1, translate:'0 0'}], {duration:200, easing:'ease-out'});
-    }
-    onSelect(index);
-  }
-  select(3);
+// Keep each number with its word. The plain-text prompt separates into the
+// same 3D pieces that stay on screen for the next two lessons.
+let pairs = [], selected = -1, example = -1, split = 0;
+function tokenDiagram(ui) {
   const diagram = node('div', 'token-diagram');
-  diagram.append(pieces, ticket);
+  diagram.setAttribute('role', 'group');
+  diagram.setAttribute('aria-label', ui.chipLesson.pieces);
+  const phrase = node('div', 'token-phrase');
+  phrase.setAttribute('aria-hidden', 'true');
+  diagram.append(phrase);
+  selected = -1;
+  example = ui.tokens.findIndex(t => t.word === 'capital');
+  pairs = ui.tokens.map((token, i) => {
+    const word = node('span', '', token.word);
+    if (i) phrase.append(' ');
+    phrase.append(word);
+    const button = node('button', 'token-key');
+    button.type = 'button';
+    button.setAttribute('aria-label', ui.chipLesson.pair(token));
+    button.style.setProperty('--ink', token.color);
+    const arrow = node('i', 'token-arrow');
+    arrow.setAttribute('aria-hidden', 'true');
+    const number = node('span', 'token-number', token.id);
+    button.append(arrow, number);
+    button.addEventListener('click', () => { selected = selected === i ? -1 : i; });
+    diagram.append(button);
+    return {button, word, number};
+  });
   return diagram;
 }
 
+const clamp = value => Math.max(0, Math.min(1, value));
+export function updateTokenLesson(tokens, centers, y, stacked, cue, still) {
+  split = still ? Number(cue.split >= .5) : cue.split;
+  const focus = selected >= 0 ? selected : cue.example ? example : -1;
+  const grow = clamp((split - .62) / .38);
+  lesson.classList.toggle('stacked', stacked);
+  pairs.forEach(({button, number}, i) => {
+    const piece = tokens[i];
+    const active = focus === i;
+    // On phones the same five tiles form a column beside the numbers.
+    piece.position.set(stacked ? -1.3 : centers[i], stacked ? 3.6 + (2-i)*1.19 : y, 0);
+    piece.visible = grow > 0;
+    const scale = (stacked ? 1.12 : 1) * (active ? 1.09 : 1);
+    piece.scale.set(scale * (.86 + .14*grow), scale * Math.max(.001,grow), scale);
+    piece.userData.body.material.emissiveIntensity = active ? .55 : .2;
+    const shown = still ? Number(cue.reveal > 0) : clamp(cue.reveal * 2.3 - i * .32);
+    if (button.disabled !== (shown < 1)) button.disabled = shown < 1;
+    button.style.opacity = shown;
+    if (button.getAttribute('aria-pressed') !== String(active)) button.setAttribute('aria-pressed', String(active));
+    button.classList.toggle('muted', focus >= 0 && !active);
+    number.style.translate = still ? '' : '0 ' + ((shown-1)*8) + 'px';
+  });
+}
+
 const corner = new Vector3();
-// Native buttons track the visible 3D pieces, including during camera motion and resizing.
+// Project the face after Three updates the matrices. The whole pair is one
+// native button, so the word, arrow and number all work as tap targets.
 export function layoutTokenControls(tokens, camera) {
-  let bottom = 0;
-  tokenKeys.forEach((button, i) => {
+  const stacked = lesson.classList.contains('stacked');
+  pairs.forEach(({button, word}, i) => {
     const piece = tokens[i], halfWidth = piece.userData.w / 2;
     corner.set(-halfWidth, .4, .16).applyMatrix4(piece.matrixWorld).project(camera);
     const left = (corner.x + 1) * innerWidth / 2, top = (1 - corner.y) * innerHeight / 2;
     corner.set(halfWidth, -.4, .16).applyMatrix4(piece.matrixWorld).project(camera);
-    const width = (corner.x + 1) * innerWidth / 2 - left, base = (1 - corner.y) * innerHeight / 2;
-    const hitWidth = Math.max(44, width), height = Math.max(44, base - top);
+    const right = (corner.x + 1) * innerWidth / 2, base = (1 - corner.y) * innerHeight / 2;
+    const x = (left + right)/2, y = (top + base)/2;
+    if (split < 1) {
+      // offsetLeft/Top ignore the transform. The phrase is centered at
+      // the middle of the viewport, independently of the 3D camera.
+      const line = word.parentElement;
+      const dx = x - (innerWidth - line.offsetWidth)/2 - word.offsetLeft - word.offsetWidth/2;
+      const dy = y - innerHeight*.53 - word.offsetTop + (line.offsetHeight-word.offsetHeight)/2;
+      const travel = clamp(split/.74);
+      word.style.translate = dx*travel + 'px ' + dy*travel + 'px';
+    }
+    word.style.opacity = clamp((.73-split)/.14);
+    const width = Math.max(44,right-left), height = Math.max(44,base-top);
     Object.assign(button.style, {
-      left: (left + (width - hitWidth) / 2) + 'px',
-      top: ((top + base - height) / 2) + 'px',
-      width: hitWidth + 'px',
-      height: height + 'px'
+      left: (x-width/2)+'px',
+      top: (y-height/2)+'px',
+      width: stacked ? '' : width+'px',
+      height: stacked ? height+'px' : '',
+      paddingTop: stacked ? '' : height+'px',
+      paddingLeft: stacked ? width+'px' : ''
     });
-    bottom = Math.max(bottom, (top+base+height)/2);
   });
-  lesson.style.setProperty('--ticket-top', (bottom + 14)+'px');
 }
 
-export function showChipLesson(ui, mode, onSelect) {
+export function showChipLesson(ui, mode) {
   lesson.classList.remove('answered');
   lesson.dataset.mode = mode;
-  lesson.replaceChildren(mode === 'gpu' ? chipDiagram(ui) : tokenDiagram(ui, onSelect));
+  lesson.replaceChildren(mode === 'gpu' ? chipDiagram(ui) : tokenDiagram(ui));
   lesson.hidden = false;
   document.body.classList.toggle('chip-lesson-open', mode === 'gpu');
 }
 
 export function hideChipLesson() {
-  tokenKeys = [];
+  pairs = [];
+  lesson.classList.remove('stacked');
   lesson.hidden = true;
   document.body.classList.remove('chip-lesson-open');
 }

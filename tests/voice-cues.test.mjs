@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { stat } from "node:fs/promises";
 import test from "node:test";
 import { narrationLines } from "../js/narration-lines.mjs";
-import { cues, fiberAt, recapAt } from "../js/voice-cues.mjs";
+import { appCopy } from "../js/copy.js";
+import { cues, fiberAt, recapAt, tokensAt } from "../js/voice-cues.mjs";
 
 test("each of the 21 screens has a distinct local recording in both languages", async () => {
   assert.equal(narrationLines.length, 21);
@@ -85,5 +86,29 @@ for (const [lang, water, inside, armor, glass, signal, paris, city, money] of [
     assert.ok(Math.abs(cues[lang].gpuAnswer - paris) < .15);
     assert.ok(Math.abs(cues[lang].city - city) < .15);
     assert.ok(Math.abs(cues[lang].money - money) < .15);
+  });
+}
+
+for (const [lang, pieces, numbers, reading, definition, digits] of [
+  ["en", 2.5, 3.8, 6.1, 8.2, "nine zero two nine"],
+  ["es", 3.8, 5.6, 8.5, 11.5, "nueve, cero, dos, nueve"]
+]) {
+  test(lang + " shows the whole prompt, the pieces, then the numbers before naming a token", () => {
+    const at = t => tokensAt(lang, t);
+    const line = narrationLines.find(clip => clip.id === "tokens")[lang];
+    const split = appCopy[lang].subs[0];
+    assert.equal(at(0).split, 0);
+    assert.equal(at(pieces).split, 1);
+    assert.equal(at(pieces).reveal, 0);
+    assert.equal(at(numbers).phase, "numbers");
+    assert.ok(at(numbers).reveal > 0 && at(numbers).reveal < 1);
+    assert.equal(at(reading).reveal, 1);
+    assert.equal(at(reading).example, true);
+    assert.equal(appCopy[lang].tokens.find(t => t.word === "capital").id, 9029);
+    assert.ok(line.includes(digits) && line.indexOf(digits) < line.indexOf("token"));
+    assert.doesNotMatch(split.say + split.numbers, /token/i);
+    assert.match(split[at(definition).phase], /token/i);
+    assert.equal(at(definition).example, false);
+    assert.deepEqual(at(Infinity), at(definition));
   });
 }

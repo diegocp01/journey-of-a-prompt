@@ -62,8 +62,8 @@ export const narrationLines = [
   },
   {
     "id": "tokens",
-    "en": "A barcode tells the checkout scanner which cereal you picked. A token ID does something similar for a piece of text. Tap a piece to see its number.",
-    "es": "Piensa en una caja de cereal. Al escanear su código de barras, la caja registradora sabe qué producto elegiste. Cada trocito de texto también tiene un número. Se llama ID de token. Toca un trocito para verlo."
+    "en": "The AI splits your message into pieces. Here, each word gets a number. For “capital,” it’s nine zero two nine. Each piece is called a token. Sometimes it’s just part of a word.",
+    "es": "La inteligencia artificial divide tu mensaje en partes. Aquí, cada palabra tiene un número. Para «capital», es nueve, cero, dos, nueve. Cada parte se llama token. A veces es solo un pedacito de una palabra."
   },
   {
     "id": "meaning",

@@ -143,45 +143,99 @@
   overflow: visible;
   pointer-events: none;
 }
+.token-phrase {
+  position: absolute;
+  left: 50%;
+  top: 53%;
+  transform: translate(-50%,-50%);
+  white-space: nowrap;
+  color: #fff;
+  font-size: min(6.6vw,8.3vh);
+  line-height: 1.18;
+  font-weight: 720;
+  letter-spacing: -.032em;
+  text-shadow: 0 3px 16px #050419;
+}
+.token-phrase span { display: inline-block; }
 .token-key {
   position: absolute;
-  pointer-events: auto;
   appearance: none;
   background: transparent;
-  color: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 0;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  pointer-events: auto;
+  color: var(--ink);
+  font-size: clamp(15px, min(3.4vw, 5.6vh), 58px);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
 }
+.token-key:disabled { pointer-events: none; }
 .token-key:focus-visible { outline: 3px solid white; outline-offset: 2px; }
-.token-ticket {
-  position: absolute;
-  top: min(var(--ticket-top, 58%), calc(100% - 170px));
-  left: 50%;
-  transform: translateX(-50%);
-  box-sizing: border-box;
-  width: 174px;
-  padding: 10px 8px;
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  color: #232323;
-  background: #fffaf0;
-  border-radius: 3px;
-  box-shadow: 0 3px 10px #05041480;
+.token-number { text-shadow: 0 2px 5px #040719, 0 0 10px #060820; }
+.token-arrow {
+  position: relative;
+  margin: .32em auto .36em;
+  background: currentColor;
+  filter: drop-shadow(0 0 3px #05041e);
+  height: 1em;
+  width: max(2px,.07em);
+  border-radius: 6px;
 }
-.token-value { font: 700 18px/1.1 system-ui, sans-serif; }
-.token-bars { width: 148px; height: 24px; image-rendering: pixelated; }
-.token-id-label { font: 12px/1.2 system-ui, sans-serif; }
-.token-number { font: 600 19px/1.15 ui-monospace, monospace; letter-spacing: .08em; }
+.token-arrow::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: .27em;
+  height: .27em;
+  border: solid currentColor;
+  border-width: 0 max(2px,.07em) max(2px,.07em) 0;
+  transform: translateX(-50%) rotate(45deg);
+}
+.token-key.muted { color: color-mix(in srgb,var(--ink) 73%,#30344c); }
+.token-key[aria-pressed="true"] .token-number {
+  text-shadow: 0 2px 5px #030313, 0 0 .75em var(--ink);
+  scale: 1.16;
+}
+.stacked .token-key {
+  right: 9vw;
+  flex-direction: row;
+  font-size: min(6.9vw, 4.6vh);
+}
+.stacked .token-number { text-align: left; width: 3em; transform-origin: left; }
+.stacked .token-arrow {
+  height: max(2px,.08em);
+  width: auto;
+  flex: 1;
+  margin: 0 .55em;
+}
+.stacked .token-arrow::after {
+  left: auto;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%) rotate(-45deg);
+}
 @media (max-height: 520px) {
-  .token-ticket { top: min(var(--ticket-top, 58%), calc(100% - 106px)); padding: 4px; gap: 1px; }
-  .token-bars { height: 14px; }
-  .token-value, .token-number { font-size: 15px; }
+  body:has(#chipLesson[data-mode="tokens"]:not([hidden])) .caption {
+    top: 9px;
+    width: calc(100% - 190px);
+  }
+  body:has(#chipLesson[data-mode="tokens"]:not([hidden])) .caption h2 {
+    margin: 4px auto;
+    font-size: clamp(18px,3.2vw,27px);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .chip-lesson-open::after, .chip-flow, .token-ticket { animation: lesson-in .32s ease-out both; }
+  .token-key { transition: color .2s; }
+  .token-number { transition: scale .22s; }
+  .chip-lesson-open::after, .chip-flow { animation: lesson-in .32s ease-out both; }
   @keyframes lesson-in { from { opacity: 0; } to { opacity: 1; } }
   .chip-flow > .chip-arrow { animation: chip-signal .5s .08s ease-out both; }
   .chip-flow > .chip-arrow:nth-last-child(2) { animation-delay: .93s; }
@@ -232,9 +286,5 @@
 @media(max-width:580px){ .meanings span{ max-width:46%; flex-direction:column; text-wrap:balance; } }
 @media(prefers-reduced-motion:no-preference){ .meanings span:last-child{ animation:rise .3s ease both; } }
 @media(min-width:1200px) and (min-height:800px){
-  .token-ticket{ width:220px; padding:13px 14px; gap:4px; }
-  .token-bars{ width:185px; height:39px; }
-  .token-value,.token-number{ font-size:23px; }
-  .token-id-label{ font-size:14px; }
   .chip-label,.chip-process-caption{ font-size:clamp(18px,1.26vw,23px); }
 }
