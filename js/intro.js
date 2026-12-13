@@ -46,23 +46,29 @@ export function createIntro(scene, glow, copy) {
 
   /* ---- the phone ---- */
   const phone = new THREE.Group();
-  phone.position.set(-6.3, 2.05, 0); phone.rotation.set(-.08, .5, .04); root.add(phone);
+  phone.position.set(-6.3, 1.90, 0); phone.rotation.set(-.08, .5, .04); root.add(phone);
   add(new THREE.Mesh(new RoundedBoxGeometry(1.6, 3.2, .2, 4, .12), mat(0x16181d, {r: .25, m: .9, env: 1.3})), 0, 0, 0, phone);
   const screenTex=canvasTex(phoneLayout.width,phoneLayout.height,()=>{});
-  function setLanguage(ui) {
+  let phoneMode;
+  function paintScreen(mode) {
+    phoneMode=mode;
     const c=screenTex.image,g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
     g.save();g.beginPath();g.roundRect(0,0,c.width,c.height,40);g.clip();
-    paintPhone(g,c.width,c.height,ui,{mode:'draft'},false,0,0);
+    paintPhone(g,c.width,c.height,copy,{mode,delivery:'sealed'},false,0,0);
     g.restore();screenTex.needsUpdate=true;
   }
-  setLanguage(copy);
+  function setLanguage(ui) {
+    copy=ui;
+    paintScreen('draft');
+  }
+  paintScreen('draft');
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 2.98), new THREE.MeshBasicMaterial({map: screenTex, transparent: true, toneMapped: false, color: 0xe6e6e6}));
   screen.position.z = .104; phone.add(screen);
   const phoneLight = new THREE.PointLight(0xbfd6ff, 5, 9, 2); phoneLight.position.set(-5.4, 2.2, 1.6); root.add(phoneLight);
 
   /* ---- the cell tower, with radio rings spreading from its top ---- */
   const steel = mat(0x9aa3b0, {r: .4, m: .8, env: 1.1}), tower = new THREE.Group();
-  tower.position.set(-2.4, 0, 0); root.add(tower);
+  tower.position.set(-2.4, 0, -.64); root.add(tower);
   // All truss members are copies of one hexagonal bar, with a different length and pose.
   const bars = new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,6),steel,36);
   bars.castShadow=true;tower.add(bars);
@@ -127,8 +133,8 @@ export function createIntro(scene, glow, copy) {
   const gateway=new THREE.Group();
   gateway.name='Home Wi-Fi router';gateway.position.set(-3.83,.055,.98);gateway.scale.setScalar(8);
   buildRouter(gateway,steel);root.add(gateway);
-  const air = new THREE.CatmullRomCurve3([V(-6.0,2.82,.25), V(-5.3,2.95,.6), V(-4.47,2.27,.9), V(-3.83,.49,.98)],false,'centripetal');
-  const ground = new THREE.CatmullRomCurve3([V(-3.83,.49,.98),V(-3.8,.17,.59),V(-3.6,.13,.38),V(-2,.13,.4),V(-.5,.13,1),V(1,.13,.15),V(2.5,.13,-.85),V(3.7,.13,-.25),V(4.3,.3,0),V(4.5,.52,0)],false,'centripetal');
+  const air = new THREE.CatmullRomCurve3([V(-5.68,2.55,.05), V(-5.1,2.67,.49), V(-4.41,2.22,.9), V(-3.83,.49,.98)],false,'centripetal');
+  const ground = new THREE.CatmullRomCurve3([V(-3.83,.49,.98),V(-3.8,.17,.59),V(-3.6,.13,.38),V(-2,.13,.4),V(-1,.09,.89),V(-.42,-.085,.96),V(1,-.15,.39),V(2.33,-.095,-.39),V(2.92,.09,-.35),V(3.7,.13,-.25),V(4.3,.3,0),V(4.5,.52,0)],false,'centripetal');
   const cablePts=ground.getPoints(120);
   const cable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cablePts), 140, .055, 8), mat(0, {e: 0x35d6ff, ei: 1.5}));
   root.add(cable);
@@ -141,7 +147,15 @@ export function createIntro(scene, glow, copy) {
   };
   const out = dots(84, 0xffc24d, .5), back = dots(36, 0x7fd4ff, .4), p = V(0, 0, 0);
 
-  // The guide invites the viewer to follow an envelope along this path.
+  // Project the button from the painted screen into miniature coordinates.
+  const onScreen = ({x,y}) => V((x/phoneLayout.width-.5)*screen.geometry.parameters.width,
+    (.5-y/phoneLayout.height)*screen.geometry.parameters.height, screen.position.z+.04);
+  const tap = new THREE.Mesh(new THREE.RingGeometry(.88,1,48),
+    new THREE.MeshBasicMaterial({color:0x087dfc,transparent:true,depthWrite:false,toneMapped:false}));
+  tap.position.copy(onScreen(phoneLayout.send));
+  phone.add(tap);
+  const toTable = point => point.applyQuaternion(phone.quaternion).add(phone.position);
+  const send = toTable(tap.position.clone()), reply = toTable(onScreen(phoneLayout.reply));
   const paper=canvasTex(160,108,(g,w,h)=>{
     const paper=g.createLinearGradient(0,0,0,h);
     paper.addColorStop(0,'#ffeab4');paper.addColorStop(.56,'#e0af56');paper.addColorStop(1,'#ffe3a8');
@@ -151,30 +165,53 @@ export function createIntro(scene, glow, copy) {
   });
   const letter=new THREE.Sprite(new THREE.SpriteMaterial({map:paper,transparent:true,depthWrite:false,toneMapped:false}));
   letter.scale.set(1.12,.76,1);root.add(letter);
-  function tick(t, tripProgress) {
+  function tick(t, progress, opening) {
     rockShip(t);
-    const progress=tripProgress ?? (t*.085+.08)%1;
+    const returning = opening?.phase === 'reply';
+    // This is the Wi-Fi route. Leave the broadcast rings to the wide recap.
+    tower.scale.setScalar(opening ? .53 : 1);
+    tap.visible=opening?.tap>0 && opening.tap<1;
+    if(tap.visible){
+      tap.scale.setScalar(.06+opening.tap*.28);
+      tap.material.opacity=1-opening.tap;
+    }
+    const delivered = returning && progress < .02;
+    const mode = delivered ? 'answer' : opening?.tap > .75 ? 'sent' : 'draft';
+    if (mode !== phoneMode) paintScreen(mode);
     path.getPointAt(progress,letter.position);
-    letter.position.y+=.56;letter.position.z+=.32;
-    // Taper at departure and arrival to avoid a visible teleport on the loop.
-    letter.material.opacity=THREE.MathUtils.smoothstep(Math.min(progress,1-progress),0,.055);
+    letter.position.y=Math.max(.075,letter.position.y)+.56;letter.position.z+=.32;
+    const lift = opening ? THREE.MathUtils.smoothstep(progress,0,.09) : 1;
+    letter.position.lerp(returning ? reply : send,1-lift);
+    letter.scale.set(1.12*lift,.76*lift,1);
+    if(returning) letter.material.color.setRGB(.1,.65,3);
+    else letter.material.color.setHex(0xffffff);
+    letter.material.opacity=THREE.MathUtils.smoothstep(Math.min(progress,1-progress),0,.045);
     /* packets of gold light leave the phone one after another; blue ones come back */
+    out.visible=!opening || (!returning && progress>.06);
+    back.visible=!opening || (returning && progress>0);
+    out.material.size=opening ? .29 : .5;
+    back.material.size=opening ? .31 : .4;
     const a = out.geometry.attributes.position, b = back.geometry.attributes.position;
-    for (let i = 0; i < a.count; i++) {
+    if(out.visible) for (let i = 0; i < a.count; i++) {
       const u = (t * .085 + Math.floor(i / 7) / 12 - (i % 7) * .0075 + 10) % 1;
       path.getPointAt(u, p); a.setXYZ(i, p.x, p.y, p.z);
     }
-    for (let i = 0; i < b.count; i++) {
+    if(back.visible) for (let i = 0; i < b.count; i++) {
       const u = 1 - ((t * .085 + Math.floor(i / 6) / 6 - (i % 6) * .0075 + .04 + 10) % 1);
       path.getPointAt(u, p); b.setXYZ(i, p.x, p.y + .2, p.z - .12);
     }
-    a.needsUpdate = b.needsUpdate = true;
-    rings.forEach((r, i) => { const k = (t * .45 + i / 3) % 1; r.scale.setScalar(.25 + 1.5 * k); r.material.opacity = .7 * (1 - k); });
-    phone.position.y = 1.90;
+    a.needsUpdate=out.visible;
+    b.needsUpdate=back.visible;
+    rings.forEach((r, i) => {
+      r.visible=!opening;
+      const k = (t * .45 + i / 3) % 1;
+      r.scale.setScalar(.25 + 1.5 * k);
+      r.material.opacity = .7 * (1 - k);
+    });
     beacon.material.emissiveIntensity = Math.sin(t * 4) > 0 ? 4.5 : .6;
     dcLight.intensity = 6 + Math.sin(t * 2.3) * 1.2;
     /* a slow turn of the whole model, so its depth shows */
-    root.rotation.y = Math.sin(t * .22) * .13;
+    root.rotation.y = Math.sin(t * .22) * .13 * (opening?.pullback ?? 1);
   }
   return {root, tick, setLanguage};
 }

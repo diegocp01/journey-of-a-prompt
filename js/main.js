@@ -15,7 +15,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {coastalWater} from './coastal-water.js';
 import {appCopy} from './copy.js';
 import {createNarration} from './narration.js';
-import { cues, recapAt, fiberAt, tokensAt } from './voice-cues.mjs';
+import { cues, introAt, recapAt, fiberAt, tokensAt } from './voice-cues.mjs';
 import {createHand,HP} from './hand.js';
 import {addPhoneHardware} from './handset.js';
 import {createPhotoGrip} from './phone-grip.js';
@@ -374,7 +374,7 @@ function glowTex(){
 const GLOW=glowTex();
 /* the opening screen's little 3D model of the whole trip (see intro.js) */
 const introFx=createIntro(scene,GLOW,ui);
-let introOn=true;
+let introOn=true, introPhase="phone";
 /* the sea-floor cable cut open to show its layers (see cable-cutaway.js) */
 const cutFx=createCableCutaway(scene,GLOW,texture=>renderer.initTexture(texture));
 let dayK=1;
@@ -1877,15 +1877,34 @@ function showIntro(){
   clearTasks();
   introOn=true;current=0;sub=0;subNote="";done=false;replayed=false;busy=false;beat=-1;item=0;fin=0;boost=1;
   hideGlobe();resetStop(0);heroVis=0;heroScaleOverride=null;
-  introCam(true);showTimer(0);renderHUD();
+  introPhase="phone";
+  introCam(true,introAt(lang,0));showTimer(0);renderHUD();
   /* start in the intro's own light and colours straight away, with no fade from the last scene */
   const Z=ZONES.intro;zoneCur.fog.set(Z.fog);["den","sun","hemi","fill","exp","env"].forEach(k=>{zoneCur[k]=Z[k];});
 }
-function introCam(snap){
+function introCam(snap,opening){
   const port=camera.aspect<1;
   /* far enough back that the whole model fits, whatever the window's shape */
   const z=port?Math.max(14,15.5/camera.aspect):Math.max(16,25.5/camera.aspect);
   camBase.set(INTRO_AT.x+.2,7.9+(z-16)*.32,z);lookGoal.set(INTRO_AT.x+.1,port?1.25:2.48,0);
+  if(opening && !reducedMotion.matches){
+    // Move along the same miniature from handset to shore to server racks.
+    // Finish in the wide recap framing as the answer crosses back.
+    const {pushIn,overWater,atCenter,pullback}=opening;
+    const frame=(phone,water,center,wide)=>{
+      const close=phone+(water-phone)*overWater+(center-water)*atCenter;
+      return close+(wide-close)*pullback;
+    };
+    // Widen during the pan so the top of the phone clears the caption.
+    const pan=4*overWater*(1-overWater);
+    const depth=(landscape,width)=>port?Math.max(landscape*.78,width/camera.aspect):landscape;
+    camBase.set(INTRO_AT.x+frame(-4.44+.43*pushIn,.6,4.1,.2),frame(3.3,6.45,4.9,camBase.y),
+      frame(depth(6.02-.49*pushIn,2.40-.15*pushIn),depth(6.35,4.65),depth(7.2,5.35),z)+pan);
+    lookGoal.set(INTRO_AT.x+frame(port?-6.16:-5.79,.92,5.28,.1),frame(2.03,1.14,1.66,lookGoal.y)+.18*pan, .2*(1-overWater));
+    // The pose is already eased on the audio clock. Avoid a second, frame-rate
+    // dependent delay that can leave the view behind the traveling envelope.
+    snap=true;
+  }
   if(snap) lookCur.copy(lookGoal);
 }
 // Replay on the same tabletop as the introduction. The trip is readable
@@ -1931,8 +1950,14 @@ function renderHUD(){
   backButton.disabled=introOn;
   backButton.setAttribute("aria-label",ui.back);
   if(introOn){
-    const html=`<h2>${ui.introTitle}</h2>${itemHTML(ui.introSay)}`;
-    if(html!==capKey){capKey=html;capTitle=ui.introTitle;$("caption").innerHTML=html;}
+    const line=ui.introSay[introPhase];
+    const html=`<h2>${ui.introTitle}</h2>${itemHTML(line)}`;
+    if(html!==capKey){
+      // Only the changing line needs to be announced by the live region.
+      if(capTitle===ui.introTitle) $("caption").querySelector(".ln").innerHTML=line;
+      else $("caption").innerHTML=html;
+      capKey=html;capTitle=ui.introTitle;
+    }
     narration.setScreen(lang,1);
     showProgress(1);
     mb.setAttribute("aria-label",ui.start);mb.disabled=busy;
@@ -2026,7 +2051,7 @@ $("caption").addEventListener("click",e=>{const b=e.target.closest("[data-sub]")
 document.querySelectorAll("[data-lang]").forEach(b=>b.addEventListener("click",()=>{
   if(b.dataset.lang===lang) return;
   lang=b.dataset.lang;applyLanguage();
-  if(current===MODEL) setSub(sub); else go(current,true);
+  if(introOn) showIntro(); else if(current===MODEL) setSub(sub); else go(current,true);
 }));
 document.addEventListener("keydown",e=>{
   if(e.target.closest&&e.target.closest("button, select")) return;
@@ -2130,17 +2155,11 @@ function frame(){
 function step(dt,draw){
   amb+=dt;tickNature(amb);
   if(introOn){
-    // Move into the miniature destination as the narrator asks why a
-    // thousand-mile trip spends most of its time inside one building.
-    const speech=narration.waitingForEnd?narration.playbackTime:9;
-    const push=reducedMotion.matches?0:smooth(1.6,5.1,speech)*(1-smooth(5.5,7.85,speech));
-    introFx.tick(amb,.06+.88*smooth(.18,4.62,speech));
-    introCam(false);
-    camBase.x+=push*3.5;
-    camBase.y-=push*2;
-    camBase.z*=1-.38*push;
-    lookGoal.x+=push*4.1;
-    lookGoal.y-=push*.47;
+    const opening=introAt(lang,narration.waitingForEnd?narration.playbackTime:Infinity);
+    if(introPhase!==opening.phase){introPhase=opening.phase;renderHUD();}
+    if(reducedMotion.matches) introFx.tick(0,.06);
+    else introFx.tick(amb,opening.progress,opening);
+    introCam(false,opening);
   }
   if(replayed && !globeOn) updateRecap();
   tickCaustics(amb);
