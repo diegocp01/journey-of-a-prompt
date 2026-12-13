@@ -86,3 +86,38 @@ export function tokensAt(language, seconds) {
     example: seconds >= capital && seconds < token
   };
 }
+
+// Each arrival after Paris adds exactly one token, including the comma
+// and period. The first pass spans two screens and waits for the reveal.
+const predictionCues = {
+  en: { context:6.3, layers:3.75, math:6.35, ready:10.7, reuse:5.93,
+        arrivals:[2.32,5.56,8.21,10.92,11.67,12.46] },
+  es: { context:7.1, layers:5.25, math:8.35, ready:13.6, reuse:6.49,
+        arrivals:[2.44,6.20,9.38,11.25,12.70,13.55,14.48] }
+};
+
+export function predictionAt(language, screen, seconds) {
+  const c = predictionCues[language];
+  if (screen === "scores") return { phase:seconds < c.context ? "say" : "context" };
+  if (screen === "predict") {
+    return {
+      phase:seconds < c.layers ? "say" : seconds < c.math ? "layers" : "math",
+      count:1, input:0, progress:Math.max(0,Math.min(1,(seconds-c.layers)/(c.ready-c.layers)))
+    };
+  }
+  const times=c.arrivals;
+  let added=0;
+  while (added<times.length && seconds>=times[added]) added++;
+  const done=added===times.length;
+  const elapsed=added ? seconds-times[added-1] : 0;
+  // Briefly hold the result on the right, then feed it back on the left.
+  const hold=added===1 ? .95 : .32;
+  const showingResult=done || (added>0 && elapsed<hold);
+  const progress=showingResult || !added ? 1 :
+    (elapsed-hold)/(times[added]-times[added-1]-hold);
+  return {
+    phase:done ? "complete" : seconds>=c.reuse ? "reuse" : added ? "comma" : "say",
+    count:1+added, input:showingResult ? added-1 : added, progress,
+    feedback:showingResult && !done ? Math.max(0,(elapsed/hold-.20)/.80) : 0
+  };
+}

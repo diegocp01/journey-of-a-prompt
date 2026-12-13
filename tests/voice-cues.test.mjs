@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises";
 import test from "node:test";
 import { narrationLines } from "../js/narration-lines.mjs";
 import { appCopy } from "../js/copy.js";
-import { cues, fiberAt, introAt, recapAt, tokensAt } from "../js/voice-cues.mjs";
+import { cues, fiberAt, introAt, predictionAt, recapAt, tokensAt } from "../js/voice-cues.mjs";
 
 test("each of the 21 screens has a distinct local recording in both languages", async () => {
   assert.equal(narrationLines.length, 21);
@@ -137,5 +137,54 @@ for (const [lang, pieces, numbers, reading, definition, digits] of [
     assert.match(split[at(definition).phase], /token/i);
     assert.equal(at(definition).example, false);
     assert.deepEqual(at(Infinity), at(definition));
+  });
+}
+
+for (const [lang, context, layers, math, comma, reuse, last] of [
+  ["en", 6.30, 3.75, 6.35, 2.32, 5.93, 12.46],
+  ["es", 7.10, 5.25, 8.35, 2.44, 6.49, 14.48],
+]) {
+  const at = (screen, seconds) => predictionAt(lang, screen, seconds);
+  const reply = appCopy[lang].replyTokens;
+
+  test(lang + " explains training before the choice, then sends Paris through the layers", () => {
+    assert.equal(at("scores", context - .01).phase, "say");
+    assert.equal(at("scores", context).phase, "context");
+    assert.equal(at("predict", 0).progress, 0);
+    assert.equal(at("predict", layers).phase, "layers");
+    assert.equal(at("predict", math).phase, "math");
+    const end = at("predict", Infinity);
+    assert.equal(end.progress, 1);
+    assert.equal(end.count, 1);
+    assert.equal(end.input, 0);
+    assert.equal(at("loop", comma - .01).count, 1);
+    assert.equal(at("loop", comma).phase, "comma");
+    assert.equal(at("loop", comma).count, 2);
+    assert.ok(at("loop", comma + .5).feedback > 0);
+    assert.equal(at("loop", comma + 1).input, 1);
+    assert.equal(at("loop", reuse).phase, "reuse");
+  });
+
+  test(lang + " feeds each result back as the next input until the final period", () => {
+    const inputs = new Set(), outputs = new Set();
+    for (let frame = 0; frame <= Math.ceil(last * 30); frame++) {
+      const {input, count, progress} = at("loop", frame / 30);
+      assert.ok(progress >= 0 && progress <= 1);
+      inputs.add(input);
+      assert.ok(count === input + 1 || count === input + 2);
+      if (count === input + 2) {
+        assert.equal(progress, 1);
+        outputs.add(count - 1);
+      }
+    }
+    const indices = reply.map((_, i) => i);
+    assert.deepEqual([...inputs], indices.slice(0, -1));
+    assert.deepEqual([...outputs], indices.slice(1));
+    assert.equal(at("loop", last - .01).count, reply.length - 1);
+    const end = at("loop", last);
+    assert.equal(end.phase, "complete");
+    assert.equal(end.count, reply.length);
+    assert.equal(end.feedback, 0);
+    assert.deepEqual(at("loop", Infinity), end);
   });
 }

@@ -72,23 +72,23 @@ export const narrationLines = [
   },
   {
     "id": "attention",
-    "en": "Follow the line from capital to France. Attention lets the model combine clues from earlier words. The phrase “capital of France” points to a city. Paris would fit next.",
-    "es": "Sigue la línea de capital a Francia. La atención permite combinar pistas de palabras anteriores. En la frase “la capital de Francia”, buscamos una ciudad. París encaja."
+    "en": "Follow the line from capital to France. Attention lets the model combine clues from earlier words. Here, France tells us we’re talking about a capital city.",
+    "es": "Mira la línea que une capital con Francia. La atención combina pistas de las palabras anteriores. En este caso, Francia nos indica que hablamos de una ciudad."
   },
   {
     "id": "scores",
-    "en": "Which city fits next? Look at the bars. Here, Paris gets a higher score than Lyon because it fits the sentence better.",
-    "es": "¿Qué ciudad encaja mejor? Mira las barras. Aquí París tiene más puntos que Lyon porque encaja mejor en la frase."
+    "en": "Why Paris? During training, the model learned patterns by practicing how to predict the next token. With the words “the capital of France is,” those patterns make Paris much more likely than Lyon.",
+    "es": "¿Por qué París? Durante el entrenamiento, el modelo aprendió a predecir el siguiente token. Aprendió patrones que, después de «la capital de Francia es», hacen que París sea mucho más probable que Lyon."
   },
   {
     "id": "predict",
-    "en": "Paris goes at the end. Now Paris is part of the sentence, so it helps the model pick what comes next.",
-    "es": "París va al final. Ahora París es parte de la frase y ayuda al modelo a elegir lo que sigue."
+    "en": "In our example, we pick the most likely token, Paris. Now Paris goes through the model’s layers. The chips can do millions of multiplications and additions just to predict the next token.",
+    "es": "En este ejemplo, elegimos el token más probable, París. Ahora París pasa por las capas del modelo. Los chips pueden hacer millones de multiplicaciones y sumas solo para predecir el siguiente token."
   },
   {
     "id": "loop",
-    "en": "Watch the answer grow. Each new piece helps the model predict the next one. Paris, the City of Light!",
-    "es": "Mira cómo crece la respuesta. Cada trocito ayuda al modelo a predecir el siguiente. ¡París, la Ciudad de la Luz!"
+    "en": "And the next token is... a comma! Even that comma goes through the layers. The model reuses some earlier work, but it repeats the math for each new token. Again, and again. Paris, the City of Light.",
+    "es": "Y el siguiente token es... ¡una coma! Hasta esa coma pasa por las capas. El modelo aprovecha parte del trabajo anterior, pero repite los cálculos con cada nuevo token. Una y otra vez. París, la Ciudad de la Luz."
   },
   {
     "id": "home",
