@@ -16,12 +16,30 @@ const TWIGS = [
 ];
 
 /* small repeatable random numbers, so the forest looks the same on every visit */
-function rng(seed) {
+export function rng(seed) {
   let s = seed >>> 0;
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
 
 const wind = {value: 0};
+
+/* foliage bends with the wind, more toward the ends of its branches */
+export function sway(material, also) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.uWind = wind;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float ph = instanceMatrix[3][0] * .37 + instanceMatrix[3][2] * .23;
+        #else
+          float ph = 0.;
+        #endif
+        float reach = length(position.xz);
+        transformed.x += sin(uWind * 1.3 + ph + position.y * .5) * .03 * reach * (position.y / 7.);
+        transformed.y += sin(uWind * 2.1 + ph * 1.7 + reach * 2.) * .022 * reach;`);
+    also?.(shader);
+  };
+}
 
 /* one fir tree, about 7.5 units tall, as two geometries: the needles and the trunk */
 function firGeometry(seed) {
@@ -88,19 +106,7 @@ export function createForest(scene, spots) {
     color: 0xd6e6c4, vertexColors: true, roughness: .82, envMapIntensity: .3, alphaTest: .3});
   needleMat.alphaToCoverage = true;
   /* the boughs sway a little in the wind */
-  needleMat.onBeforeCompile = shader => {
-    shader.uniforms.uWind = wind;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-          float ph = instanceMatrix[3][0] * .37 + instanceMatrix[3][2] * .23;
-        #else
-          float ph = 0.;
-        #endif
-        float reach = length(position.xz);
-        transformed.x += sin(uWind * 1.3 + ph + position.y * .5) * .03 * reach * (position.y / 7.);
-        transformed.y += sin(uWind * 2.1 + ph * 1.7 + reach * 2.) * .022 * reach;`);
-  };
+  sway(needleMat);
   const barkMat = new THREE.MeshStandardMaterial({color: 0x5a4636, roughness: .95, metalness: 0, envMapIntensity: .15});
   barkMat.color.set(0xb9ab9c);
   barkMat.map = texture('fir-bark.webp', true);

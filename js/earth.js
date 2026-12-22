@@ -85,4 +85,14 @@ export function addEarth(globe, radius) {
     }`,
     { transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending },
   );
+  // The highlighted trip crosses a coast at night, where its light stands out.
+  // The map of every cable stays in daylight.
+  const day = uniforms.sunward.value.clone();
+  // Push the sunrise to the far edge of the view.
+  const night = new THREE.Vector3(0.85, 0.1, -0.7).normalize();
+  return {
+    setNight(on) {
+      uniforms.sunward.value.copy(on ? night : day);
+    },
+  };
 }

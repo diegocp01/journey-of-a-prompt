@@ -57,8 +57,8 @@ export const narrationLines = [
   },
   {
     "id": "gpu",
-    "en": "The chip does lots of little calculations at once. With clues like “capital” and “France,” the AI predicts the next word. Paris!",
-    "es": "Un chip hace muchos cálculos a la vez. Con pistas como capital y Francia, la inteligencia artificial predice qué sigue. En este caso, París."
+    "en": "The chip does lots of little calculations at once. With clues like “capital” and “France,” the AI predicts the next word.",
+    "es": "Un chip hace muchos cálculos a la vez. Con pistas como capital y Francia, la inteligencia artificial predice qué sigue."
   },
   {
     "id": "tokens",

@@ -35,16 +35,21 @@ An internet connection is needed: the 3D engine, textures and models are loaded 
 - `js/phone-grip.js` and `js/handset.js`: a photo-textured grip with shaped fingers, a bending thumb, reflective glass and a modeled handset around the interactive display.
 - `js/hand.js`: the 3D fallback for the phone grip.
 - `js/nature.js`: fir trees built from twig and bark photos, scattered plants and rocks, and the daylight sky. Distant tree stands use views baked from the same trees.
+- `js/florida-trees.js`: palms and live oaks for the Florida side. The firs stay in New York.
 - `js/city.js`: the towns at each end of the trip.
+- `js/provider-street.js`: the internet provider's office, its street and a service van, with brick, asphalt and concrete from photos.
 - `js/intro.js`: the opening screen's small 3D model of the whole trip.
 - `js/cable-cutaway.js`: the cable cut open on the sea floor, with its layers sliding out and laser light in the glass threads.
 - `js/caustics.js`: moving light patterns in the shallow cable cutaway. The deep dive uses a camera light.
-- `js/earth.js`: the globe's land, water, clouds, atmosphere and city lights.
+- `js/earth.js`: the globe's land, water, clouds, atmosphere and city lights. `js/globe-route.js` draws the gold pulse from Florida to New York.
 - `js/envelope.js` and `js/byte-stage.js`: the folding message envelope, letter tiles and moving locks.
 - `js/home.js` and `js/home-textiles.js`: the garden cottage, furnished office, woven rug and framed print along the return flight.
 - `js/writing-desk.js`: the walnut desk, spun-brass lamp, linen-bound book and illuminated sill. The modeled olive shoots and vented router are in `js/desk-olive.js` and `js/desk-router.js`.
 - `js/seafloor.js` and `js/ocean-fish.js`: sediment, rock outcrops, bottom-dwelling animals and animated fish along the underwater cables.
-- `js/data-center.js` and `js/silicon.js`: the entrance, security gate, server racks and GPU hardware. `js/model-pieces.js` builds the physical teaching pieces inside the AI.
+- `js/data-center.js` and `js/silicon.js`: the entrance, security gate, and server racks. `js/gpu-board.js` builds the GPU boards the camera moves in on.
+- `js/chip-world.js`: the inside of the chip, with a different structure for each of screens 13 to 18.
+- `js/capital-models.js`: the small Paris and the coins that show the two meanings of “capital.”
+- `js/model-pieces.js`: the physical teaching pieces inside the AI.
 - `js/main.js`: the 3D world, the story steps and the controls.
 
 ## Controls

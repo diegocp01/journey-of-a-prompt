@@ -137,39 +137,3 @@ export function hallDetail(h) {
   });
   void cyl;
 }
-
-/* ====================================================================== inside the AI */
-export function modelDetail(h) {
-  const {ms, GLOW, E} = h, R = rng(7);
-  /* a dark glossy floor under the grid */
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 120), new THREE.MeshStandardMaterial({color: 0x0b0824, roughness: .4, metalness: .6, envMapIntensity: .3}));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(0, -.02, -10); ms.add(floor);
-  /* far away, soft clouds of colour, so the space is not flat black */
-  [[-26, 9, -44, 46, 0x5a3df0, .15], [22, 12, -48, 52, 0x2a6cff, .11], [0, 4, -52, 60, 0x8a3dd8, .09], [-8, 15, -40, 30, 0x3dd6ff, .06]].forEach(([x, y, z, s, c, o]) => {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: GLOW, color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, fog: false}));
-    sp.position.set(x, y, z); sp.scale.set(s, s * .7, 1); ms.add(sp);
-  });
-  /* more layers of the network, fading into the distance */
-  const far = [], lines = [];
-  const cols = [-34, -24, -14, -4, 6, 16, 26, 36];
-  cols.forEach((x, c) => { for (let k = 0; k < 9; k++) { far.push({x, y: .6 + k * 1.9, z: -30, s: .7}); if (c < cols.length - 1) for (let j = 0; j < 9; j += 2) lines.push(x, .6 + k * 1.9, -30, cols[c + 1], .6 + ((j + k) % 9) * 1.9, -30); } });
-  copies(ms, new THREE.SphereGeometry(.2, 10, 10), E(0x4a39b8, .5), far);
-  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
-  ms.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({color: 0x4a39b8, transparent: true, opacity: .12})));
-  /* tall thin columns of light behind everything */
-  const beams = [];
-  for (let i = 0; i < 26; i++) beams.push({x: (R() - .5) * 90, y: 9, z: -34 - R() * 10, sx: .05 + R() * .08, sy: 18, sz: 1});
-  copies(ms, new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: 0x6f58ff, transparent: true, opacity: .16, depthWrite: false, blending: THREE.AdditiveBlending}), beams);
-  /* signals running along the connections of the nearer network, layer to layer */
-  const LX = [-15, -5, 5, 15], N = 84, node = (c, k) => V(LX[c], 1.2 + k * 1.5, -16);
-  const pulses = Array.from({length: N}, () => { const c = Math.floor(R() * 3); return {a: node(c, Math.floor(R() * 7)), b: node(c + 1, Math.floor(R() * 7)), ph: R(), sp: .25 + R() * .35}; });
-  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-  const pts = new THREE.Points(pg, new THREE.PointsMaterial({map: GLOW, color: 0xb9d8e4, size: .30, transparent: true, opacity: .76, depthWrite: false, blending: THREE.AdditiveBlending}));
-  pts.frustumCulled = false; ms.add(pts);
-  const p = V(0, 0, 0);
-  return t => {
-    const a = pg.attributes.position;
-    pulses.forEach((u, i) => { p.lerpVectors(u.a, u.b, (t * u.sp + u.ph) % 1); a.setXYZ(i, p.x, p.y, p.z + .05); });
-    a.needsUpdate = true;
-  };
-}

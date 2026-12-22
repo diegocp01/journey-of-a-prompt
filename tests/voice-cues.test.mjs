@@ -73,9 +73,9 @@ for (const [lang, mobile, redLines, working, finished] of [
   });
 }
 
-for (const [lang, water, inside, armor, glass, signal, paris, city, money] of [
-  ["en", 4.80, 6.32, 8.10, 9.65, 13.15, 6.65, 3.80, 5.95],
-  ["es", 5.82, 7.55, 9.22, 10.90, 14.70, 11.06, 4.92, 7.58],
+for (const [lang, water, inside, armor, glass, signal, city, money] of [
+  ["en", 4.80, 6.32, 8.10, 9.65, 13.15, 3.80, 5.95],
+  ["es", 5.82, 7.55, 9.22, 10.90, 14.70, 4.92, 7.58],
 ]) {
   const at = seconds => fiberAt(lang, seconds);
   test(lang + " follows the cable across the beach and underwater before magnifying it", () => {
@@ -109,8 +109,8 @@ for (const [lang, water, inside, armor, glass, signal, paris, city, money] of [
     assert.deepEqual(at(Infinity), at(20));
   });
 
-  test(lang + " reveals Paris and the two meanings of capital on the spoken words", () => {
-    assert.ok(Math.abs(cues[lang].gpuAnswer - paris) < .15);
+  test(lang + " shows the two meanings of capital on the spoken words, and keeps the answer for later", () => {
+    assert.doesNotMatch(narrationLines.find(clip => clip.id === "gpu")[lang], /Par[ií]s/);
     assert.ok(Math.abs(cues[lang].city - city) < .15);
     assert.ok(Math.abs(cues[lang].money - money) < .15);
   });

@@ -2,7 +2,7 @@
 // and open GPU blades add physical hardware where the camera comes within reach.
 import * as THREE from 'three';
 import {rigidParts} from './rigid-parts.js';
-import { dieSurface } from './silicon.js';
+import { createGpuBoards } from './gpu-board.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const steel = (color, roughness = .52, metalness = .45) =>
@@ -145,30 +145,10 @@ function hardware(parent) {
   };
 }
 
-function boardSurface() {
-  return paint(512,384,g=>{
-    g.fillStyle='#1a5651';g.fillRect(0,0,512,384);
-    // Matched copper tracks fan out from the package through vias to the memory.
-    for(let side of [-1,1])for(let lane=0;lane<31;lane++){
-      const x=256+side*(36+lane*2.1), y=32+lane*10;
-      g.strokeStyle=lane%3?'#38756a':'#65927b';g.lineWidth=1.6;
-      g.beginPath();g.moveTo(256+side*42,143+lane*3);
-      g.lineTo(x,143+lane*3);g.lineTo(x+side*26,143+lane*3-26);
-      g.lineTo(x+side*26,y);g.lineTo(x+side*(52+lane),y);g.stroke();
-      g.beginPath();g.arc(x+side*(52+lane),y,2,0,Math.PI*2);g.fillStyle='#c2aa72';g.fill();
-    }
-    g.strokeStyle='#b3c7af';g.lineWidth=2;g.strokeRect(9,9,494,366);
-    for(let k=0;k<28;k++){g.fillStyle='#c5a967';g.fillRect(70+k*13,360,7,14);}
-  });
-}
-
-export function acceleratorRack(parent, rackX, chips) {
+export function acceleratorRack(parent, rackX, chips, envMap) {
   const frame = new THREE.Group();frame.position.set(rackX,0,3.6);frame.name='Accelerator service rack';parent.add(frame);
-  const p=hardware(frame), gunmetal=steel(0x44525c), rails=steel(0xa4a9a9,.39,.6), graphite=steel(0x252e34,.62,.23),
-    copper=steel(0xcb8a50,.33,.68), nickel=steel(0xc9c0a1,.4,.53), silicon=steel(0x293038,.45,.25), black=steel(0x121a20,.75,.12);
-  const substrate=steel(0xffffff,.52,.2);substrate.map=boardSurface();
-  const die=texture(dieSurface());
-  const face=new THREE.PlaneGeometry(.099,.092);
+  const p=hardware(frame), gunmetal=steel(0x44525c), rails=steel(0xa4a9a9,.39,.6), black=steel(0x121a20,.75,.12);
+  const places=[];
   for(const side of [-1,1]){
     p.box(rails,side*.375,1.16,-.018,.033,2.28,.052);
     for(let i=0;i<31;i++)p.box(black,side*.376,.075+i*.072,-.047,.012,.027,.004);
@@ -177,29 +157,13 @@ export function acceleratorRack(parent, rackX, chips) {
     const y=.3+k*.4;
     p.box(gunmetal,0,y+.173,.011,.71,.36,.045);
     p.box(rails,0,y+.011,-.036,.71,.023,.095);
-    for(let side of [-1,1]){
-      const x=side*.177;
-      p.box(substrate,x,y+.176,-.023,.316,.293,.016);
-      p.box(nickel,x,y+.177,-.039,.126,.123,.017);
-      const dieMaterial=new THREE.MeshStandardMaterial({map:die,roughness:.37,metalness:.42,envMapIntensity:1.1,emissive:0xffac48,emissiveMap:die,emissiveIntensity:0});
-      const active=new THREE.Mesh(face,dieMaterial);
-      active.position.set(x,y+.177,-.05);active.rotation.y=Math.PI;frame.add(active);chips.push(active);
-      for(const flank of [-1,1]) {
-        for(let bank=0;bank<3;bank++){
-          const mx=x+flank*.093,my=y+.108+bank*.069;
-          p.box(silicon,mx,my,-.039,.045,.046,.015);
-          p.box(rails,mx+.003,my+.006,-.048,.023,.002,.001);
-        }
-        p.pin(nickel,x+flank*.139,y+.053,-.039,.007,.012);
-        p.pin(nickel,x+flank*.139,y+.298,-.039,.007,.012);
-      }
-      // A copper vapor chamber along each sled edge ends in pressed cooling fins.
-      p.tube(copper,[[x-.117,y+.262,-.039],[x-.114,y+.29,-.054],[x-.085,y+.303,-.054],[x+.057,y+.303,-.054],[x+.074,y+.278,-.05]],.006);
-      for(let f=0;f<11;f++)p.box(rails,x-.055+f*.01,y+.281,-.042,.004,.042,.021);
-      for(let f=0;f<9;f++)p.box(graphite,x-.077+f*.018,y+.053,-.04,.013,.016,.013);
-    }
+    // The middle sled is the one the camera visits.
+    for(const side of [-1,1]) places.push({x:side*.177,y:y+.176,z:-.031,hero:k===2});
   }
+  const boards=createGpuBoards(frame,places,envMap);
+  chips.push(...boards.chips);
   p.finish();
+  return boards;
 }
 
 export function securityVestibule(scene, routeLight) {
