@@ -26,7 +26,7 @@ export function seaDetail(h) {
   const coast=new THREE.Group();
   coast.name='Coastal eelgrass and cable hardware';scene.add(coast);
   const depth = x => -seaY(x);
-  /* seagrass, but only in the shallow water near each shore: nothing green grows 13,000 feet down */
+  /* seagrass, but only in the shallow water off the beach: nothing green grows 13,000 feet down */
   const blade = eelgrassTuft();
   const grassMat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.76, side:THREE.DoubleSide, envMapIntensity:.23});
   const sway = {value: 0};
@@ -43,16 +43,15 @@ export function seaDetail(h) {
     if (depth(x) > 6.5 || Math.abs(z) < .5) continue;
     grass.push({x, y: bedHeight(x,z) - .02, z, ry: R() * 6.28, sx: .8 + R() * .8, sy: .5 + R() * 1.5, sz: 1});
   }
-  // Separate the shores so blades at the far coast do not keep the near batch in view.
-  const beds = [grass.filter(p=>p.x<190),grass.filter(p=>p.x>=190)]
-    .map(batch=>copies(coast,blade,grassMat,batch));
+  // The ocean-floor lesson ends near the far shore, so only the beach side is planted.
+  const bed = copies(coast,blade,grassMat,grass.filter(p=>p.x<190));
   /* real scanned rocks and shells (Poly Haven) near the cables */
   const close = (n, lo, hi, s0, s1) => Array.from({length:n}, () => {
     const x=lo+R()*(hi-lo), z=(R()<.5?-1:1)*(1.65+R()*4.8);
     return {x,z,y:bedHeight(x,z)-.06,rot:R()*6.28,s:s0+R()*(s1-s0)};
   });
   // Grass, shells and submerged rocks cannot appear in the reflection.
-  for (const bed of beds) bed.layers.set(SUBMERGED_LAYER);
+  bed.layers.set(SUBMERGED_LAYER);
   const seabedProps = new THREE.Group();
   coast.add(seabedProps);
   function survey(name, positions) {
@@ -70,7 +69,7 @@ export function seaDetail(h) {
     const x=camera.position.x;
     coast.visible=x>83 && x<295;
     seabedProps.visible=x>124;
-    beds[0].visible=x<181; beds[1].visible=x>199;
+    bed.visible=x<181;
     sway.value=t;
     habitatTick(t,camera);
   };
