@@ -15,7 +15,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {coastalWater} from './coastal-water.js';
 import {appCopy} from './copy.js';
 import {createNarration} from './narration.js';
-import { cues, introAt, recapAt, fiberAt, tokensAt } from './voice-cues.mjs';
+import { cues, introAt, recapAt, fiberAt, tokensAt, predictionAt } from './voice-cues.mjs';
 import {createHand,HP} from './hand.js';
 import {addPhoneHardware} from './handset.js';
 import {createPhotoGrip} from './phone-grip.js';
@@ -38,7 +38,7 @@ import {seaY,bedHeight,SUBMERGED_LAYER} from './seafloor.js';
 import {armouredCableMaterial} from './subsea-hardware.js';
 import {showChipLesson, hideChipLesson, updateTokenLesson, layoutTokenControls} from './chip-lesson.js';
 import {lobbyTerrazzo, rackFront, rackRear, acceleratorRack, securityVestibule, serviceAisle, chillerGuards, facilityEntrance} from './data-center.js';
-import {tokenHousing, fingerprintSockets, scoreTracks, patternBoard, displayCell} from './model-pieces.js';
+import {tokenHousing, fingerprintSockets, scoreTracks, predictionLayers, patternBoard, displayCell} from './model-pieces.js';
 
 /* =====================================================================
    COPY
@@ -1201,11 +1201,17 @@ patternBoard(ms);
 const words=new THREE.Group();ms.add(words);
 // Keep the probability chart on the same optical axis as the prompt.
 const CX=-1.55;
-let tok=[],ans=[],xs=[],widths=[],stamps=[],cells,cellBase=[],arcGroup,chart,chartBars=[],ring,focusTok=4;
+let tok=[],xs=[],widths=[],stamps=[],cells,cellBase=[],arcGroup,chart,chartBars=[],layers,focusTok=4;
 function slab(text,color,h=.8,textColor="#141c33",ei=.2){
   const w=(.6+text.length*.24)*h/.8,g=new THREE.Group();
   const body=new THREE.Mesh(new RoundedBoxGeometry(w,h,.3,3,.1*h/.8),new THREE.MeshStandardMaterial({color,roughness:.54,metalness:.09,envMapIntensity:.65,emissive:color,emissiveIntensity:ei}));
-  const ct=canvasTex(Math.round(w*240),Math.round(h*240),(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle=textColor;c.font=`800 ${Math.round(H*.56)}px ${FONT}`;c.textAlign="center";c.textBaseline="middle";c.fillText(text,W/2,H/2+2);});
+  const ct=canvasTex(Math.round(w*240),Math.round(h*240),(c,W,H)=>{
+    const mark=text===","||text===".";
+    c.clearRect(0,0,W,H);c.fillStyle=textColor;
+    c.font=`800 ${Math.round(H*(mark ? 1 : .56))}px ${FONT}`;
+    c.textAlign="center";c.textBaseline="middle";
+    c.fillText(text,W/2,mark ? H*.22 : H/2+2,W*.95);
+  });
   ct.redraw();
   const face=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:ct.tex,transparent:true,depthWrite:false}));face.position.z=.157;
   g.add(body,face);tokenHousing(g,w,h,color);
@@ -1217,11 +1223,10 @@ function rebuildWords(){
   words.clear();
   for(let i=tappables.length-1;i>=0;i--) if(tappables[i].userData.tok!==undefined) tappables.splice(i,1);
   tok=ui.tokens.map(t=>slab(t.word,t.color));
-  ans=ui.answer.map(w=>slab(w,"#f4b63a"));
-  const all=[...tok,...ans];widths=all.map(s=>s.userData.w);xs=[];
+  widths=tok.map(s=>s.userData.w);xs=[];
   let x=0;widths.forEach(w=>{xs.push(x+w/2);x+=w+.35;});
   const shift=-(xs[4]+widths[4]/2)/2;xs=xs.map(v=>v+shift);
-  all.forEach((s,i)=>{s.position.set(xs[i],ROW_Y,0);words.add(s);});
+  tok.forEach((s,i)=>{s.position.set(xs[i],ROW_Y,0);words.add(s);});
   tok.forEach((s,i)=>{s.userData.body.userData.tok=i;s.userData.body.userData.can=()=>current===MODEL&&(sub===1||sub===2);s.userData.body.userData.tap=()=>{sub===1?selectFingerprint(i):selectAttention(i);};tappables.push(s.userData.body);});
   stamps=[];
   /* fingerprints: 5 x 6 grid of number cells under each word */
@@ -1245,6 +1250,8 @@ function rebuildWords(){
   arcGroup=new THREE.Group();words.add(arcGroup);
   /* next-word chart */
   chart=new THREE.Group();words.add(chart);chartBars=[];
+  const prompt=textSprite(ui.prompt+" …|"+ui.exampleOdds,.66,{plain:true});
+  prompt.position.set(0,5.18,0);chart.add(prompt);
   scoreTracks(chart,CX+.3,ui.choices);
   ui.choices.forEach((c,i)=>{
     const y=4.1-i*.75,l=slab(c.word,"#27305a",.55,"#ffffff",.05);l.position.set(CX-l.userData.w/2,y,0);chart.add(l);
@@ -1254,7 +1261,9 @@ function rebuildWords(){
     const p=textSprite(c.percent+"%",.4,{bg:"rgba(8,12,26,.6)"});p.position.set(CX+.3+len+.75,y,0);chart.add(p);
     chartBars.push({b,len,p});
   });
-  ring=new THREE.Mesh(new THREE.TorusGeometry(.78,.04,8,48),E(0x5fe0ff,3));ring.rotation.y=Math.PI/2;ring.visible=false;words.add(ring);
+  layers=predictionLayers(ui,slab,textSprite);
+  layers.root.position.y=ROW_Y;
+  words.add(layers.root);
 }
 const dummy=new THREE.Object3D();
 function setCells(fn){cellBase.forEach((c,i)=>{const s=fn(c);dummy.position.set(c.x,c.y,0);dummy.scale.setScalar(Math.max(.0001,s));dummy.updateMatrix();cells.setMatrixAt(i,dummy.matrix);});cells.instanceMatrix.needsUpdate=true;}
@@ -1306,20 +1315,22 @@ function fitModelStage(k,dur){
   }
   if(k<=1){modelCam(0,1.55,distForWidth(pw+(compact?.5:3),10),dur);return;}
   if(k===2){modelCam(0,3.2,distForWidth(pw+(compact?.55:3),13.5),dur);return;}
-  if(k===3){modelCam(0,2.7,distForWidth(compact?8.9:10.5),dur);return;}
-  const end=xs.at(-1)+widths.at(-1)/2,answerStart=xs[tok.length]-widths[tok.length]/2;
-  const centers=[(start+promptEnd)/2,(answerStart+end)/2];
-  // Keep the whole question framed while the reply grows on the line below.
-  // Rotation can refit the two rows without losing the current prediction.
-  [...tok,...ans].forEach((piece,i)=>{
-    const answer=i>=tok.length;
-    piece.position.set(xs[i]-centers[Number(answer)],ROW_Y+(answer?-.72:.72),0);
-  });
-  modelCam(0,ROW_Y-.15,distForWidth(Math.max(pw,end-answerStart)+(compact?.65:2)),dur);
+  if(k===3){modelCam(0,3.26,distForWidth(compact?9.2:10.5,10.55),dur);return;}
+  // Leave room below the layers for the calculation or the growing reply.
+  const center=compact ? 4.3 : ROW_Y;
+  tok.forEach((piece,i)=>piece.position.set(xs[i],center+(compact ? 3.2 : 1.98),0));
+  layers.layout(center,compact);
+  modelCam(0,center+.22,distForWidth(pw+(compact ? .28 : 2),10.35),dur);
 }
 window.addEventListener("resize",()=>{
   if(current===MODEL&&camBase.x>=900&&tok.length) fitModelStage(sub,0);
 });
+function updatePrediction(seconds){
+  const cue=predictionAt(lang,["scores","predict","loop"][sub-3],seconds);
+  if(sub>=4) layers.update(cue,sub===5,reducedMotion.matches);
+  const note=cue.phase==="say" ? "" : ui.subs[sub][cue.phase];
+  if(note!==subNote){subNote=note;renderHUD();}
+}
 function setSub(k){
   // On a phone the five pairs form a column. Fan it into the next
   // lesson's sentence as the camera backs up, before showing the grids.
@@ -1328,13 +1339,13 @@ function setSub(k){
   clearTasks();
   if((k===3 && sub===2) || (k===4 && sub===3)) dissolveView();
   sub=k;subNote="";meaningExample=0;busy=false;boost=1;heroScaleOverride=5;
-  [...tok,...ans].forEach((s,i)=>{s.visible=i<5 && k!==3;s.position.set(xs[i],ROW_Y,0);s.scale.setScalar(1);});
+  tok.forEach((s,i)=>{s.visible=k!==3;s.position.set(xs[i],ROW_Y,0);s.scale.setScalar(1);});
   highlightTok(-1);
-  ring.visible=false;chart.visible=k===3;arcGroup.visible=k===2;
+  layers.root.visible=k>=4;chart.visible=k===3;arcGroup.visible=k===2;
   stamps.forEach(s=>s.visible=k===1||k===2);
   cells.visible=k===1||k===2;setCells(()=>1);
   heroVis=0;
-  fitModelStage(k,reducedMotion.matches ? 0 : column ? .76 : [1.2,1.2,1.2,1.4,1.6][k]);
+  fitModelStage(k,reducedMotion.matches || k===5 ? 0 : column ? .76 : k>=3 ? .65 : 1.2);
   if(k===0){
     tokenPhase="say";
     showChipLesson(ui,"tokens");
@@ -1364,32 +1375,9 @@ function setSub(k){
       tween(.5+i*.12,.9,t=>{b.scale.x=Math.max(.001,len*t);b.position.x=CX+.3+len*t/2;},ease);
       at(1.4+i*.12,()=>p.visible=true);
     });
-    at(4.85,()=>{subNote=ui.winner;renderHUD();});
   }
-  if(k===4){
-    // Show only the predicted token until the next step groups punctuation
-    // and later tokens into words for the full sentence.
-    ans[0].userData.setText(ui.choices[0].word);
-    const pieces=[...tok,...ans];
-    ans.forEach((s,j)=>{
-      const t0=.15+(j?.85+j:0),i=5+j;
-      at(t0,()=>{ring.visible=true;});
-      tween(t0,.8,p=>{
-        const path=p*i,segment=Math.min(i-1,Math.floor(path));
-        ring.position.lerpVectors(pieces[segment].position,pieces[segment+1].position,path-segment);
-      },ease);
-      at(t0+.8,()=>{
-        ring.visible=false;s.visible=true;
-        if(j) subNote=ui.pass(j+1,[ui.prompt,...ui.answer.slice(0,j)].join(" "),ui.answer[j]);
-        renderHUD();
-      });
-      tween(t0+.8,.45,p=>s.scale.setScalar(Math.max(.001,p)),outBack);
-      if(j===0) gate(t0+1.4,()=>ans[0].userData.setText(ui.answer[0]),ui.again);
-    });
-    busy=true;stepping=true;
-    at(.15+.85+(ans.length-1)+1.3,()=>{busy=false;stepping=false;renderHUD();});
-  }
-  setTimer([.3,2,6,12,19.8][k]);
+  if(k>=4) updatePrediction(0);
+  setTimer([.3,2,6,12,15,19.8][k]);
   renderHUD();
 }
 
@@ -1857,7 +1845,7 @@ function mainAction(){
   if(introOn){if(!busy) narration.startIntro(()=>go(0,true));return;}
   if(waiting){release();return;}
   if(busy){if(clock>=openAt) skipAhead();return;}
-  if(current===MODEL){sub<4?setSub(sub+1):go(HOME);return;}
+  if(current===MODEL){sub<ui.subs.length-1?setSub(sub+1):go(HOME);return;}
   if(!done){
     if(current===0){busy=true;renderHUD();tween(0,.4,p=>setThumb(p),ease);tween(.3,.42,p=>{tapFx=p;redrawPhone();});at(.74,()=>{tapFx=0;runAction();});tween(.8,.4,p=>setThumb(1-p),ease);return;}
     if(current===2 && globeOn && !reducedMotion.matches) descendToFiber(); else runAction();
@@ -1969,12 +1957,12 @@ function renderHUD(){
   let title,body,ticks="",labelTxt;
   const g=stepping&&gates[0],open=busy&&!waiting&&clock>=openAt;
   if(g) labelTxt=g.label||ui.cont;
-  else if(isModel) labelTxt=sub<4?`${ui.nextStep}: ${ui.subs[sub+1].name}`:nextName(HOME);
+  else if(isModel) labelTxt=sub<ui.subs.length-1?`${ui.nextStep}: ${ui.subs[sub+1].name}`:nextName(HOME);
   else if(!done&&!stepping)labelTxt=stop.action;
   else if(current===HOME)labelTxt=replayed?ui.restart:ui.replay;
   else labelTxt=nextName(current+1);
   if(isModel){
-    const lesson=sub===4 && gates.length ? ui.prediction : ui.subs[sub];
+    const lesson=ui.subs[sub];
     title=lesson.title;
     body=itemHTML(sub===0 ? lesson[tokenPhase] : subNote||lesson.say,subNote?"note":"");
     if(sub===1 && !subNote && meaningExample){
@@ -2014,7 +2002,7 @@ function renderHUD(){
     capT0=amb;capDur=need+.5;
   }
   /* screen number: 1 is the opening screen, 2 the phone, and every tap of the main button adds one */
-  const SCR0=[0,3,5,8,11,17],scr=SCR0[current]+2+(isModel?sub+(sub===4&&!(stepping&&gates.length)?1:0):beat+1+(current===HOME&&replayed?1:0));
+  const SCR0=[0,3,5,8,11,17],scr=SCR0[current]+2+(isModel?sub:beat+1+(current===HOME&&replayed?1:0));
   narration.setScreen(lang,scr);
   showProgress(scr);
   mb.setAttribute("aria-label",labelTxt);mb.disabled=busy&&!waiting&&!open;
@@ -2132,8 +2120,8 @@ function showsNarratedSubject(cue,zone){
     case "meaning": return ms.visible && cells.visible && patternsVisible;
     case "attention": return ms.visible && arcGroup.visible && arcGroup.children.some(o=>o.geometry?.drawRange.count>0 && o.geometry.type==="TubeGeometry");
     case "scores": return ms.visible && chart.visible && chartBars[1].p.visible;
-    case "predict": return ms.visible && ans[0].visible && ans[0].scale.x>.3;
-    case "loop": return ms.visible && ans[0].visible;
+    case "predict":
+    case "loop": return ms.visible && layers.root.visible;
     case "home": return world.visible && (heroVis>.5 || phoneState.delivery==="sealed") && (zone==="dc" || zone==="room" || zone==="out" || zone==="sea");
     case "answer": return zone==="room" && (phoneState.delivery==="unlocked" || phoneState.words.length>0);
     case "recap": return replayed && (introFx.root.visible || globe.visible);
@@ -2179,6 +2167,9 @@ function step(dt,draw){
     const cue=tokensAt(lang,narration.waitingForEnd?narration.playbackTime:Infinity);
     if(cue.phase!==tokenPhase){tokenPhase=cue.phase;renderHUD();}
     updateTokenLesson(tok,xs,ROW_Y,camera.aspect<.82,cue,reducedMotion.matches);
+  }
+  if(current===MODEL && sub>=3){
+    updatePrediction(narration.waitingForEnd?narration.playbackTime:Infinity);
   }
   if(current===MODEL && sub===1 && !subNote){
     const time=narration.waitingForEnd?narration.playbackTime:Infinity;

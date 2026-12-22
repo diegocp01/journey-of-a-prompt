@@ -6,6 +6,11 @@ function prompt(first, second) {
   const bytes = new TextEncoder().encode(text);
   return {prompt:text, promptLines:[first,second], bytes};
 }
+// These two replies happen to be one token per word or punctuation mark
+// in o200k_base. Keep word spacing on the phone, punctuation tiles in the model.
+function reply(parts) {
+  return {replyTokens: parts, answer: parts.join("").trim().split(" ")};
+}
 const en = prompt("The capital of","France is");
 const es = prompt("La capital de","Francia es");
 
@@ -25,11 +30,11 @@ export const appCopy={
       reply:"How does it all fit into <b>20 seconds</b>?"
     },
     introName:"Intro",jump:"Jump to a stop",start:"Start trip",
-    cont:"Continue",again:"Predict again",stepOf:(i,n)=>`Step ${i} of ${n}`,ready:l=>`Take your time. Tap “${l}” when you are ready.`,slow:"Slow",fast:"Fast",auto:"Auto",autoOn:"Auto-play is on: it moves on by itself. Tap to pause.",autoOff:"Auto-play: let it move on by itself",
+    cont:"Continue",stepOf:(i,n)=>`Step ${i} of ${n}`,ready:l=>`Take your time. Tap “${l}” when you are ready.`,slow:"Slow",fast:"Fast",auto:"Auto",autoOn:"Auto-play is on: it moves on by itself. Tap to pause.",autoOff:"Auto-play: let it move on by itself",
     replay:"Replay trip",restart:"Start over",
     ...en,
     keyboard:{locale:"EN",middle:"asdfghjkl",underline:"France",suggestions:["“is”","isn’t","issued"]},
-    answer:["Paris,","the","City","of","Light."],
+    ...reply([" Paris",","," the"," City"," of"," Light","."]),
     labels:{model:"6.2 Astra",effort:"High",ask:"Ask anything",message:"Message",wifi:"Wi-Fi router",tower:"Cell tower · mobile data",provider:"Internet provider",router:"router",fiber:"glass fiber cable",sea:"Ocean floor|13,000 feet deep",speed:"450 million mph",you:"Your phone|Florida",far:"The AI's data center",dcs:"Data center|New York",to:"To",
       dc:"DATA CENTER",dnsTitle:"The internet's address book",guard:"Security check",checking:"Checking…",ok:"✓ Allowed",director:"Traffic director",busy:"busy",free:"free",gpu:"GPU",fiberSize:"0.125 mm",signal:"Infrared light"},
     capitalExamples:["A capital city", "Money for a bakery"],
@@ -57,15 +62,21 @@ export const appCopy={
        token:"Each piece is called a <b>token</b>. It can be a word or part of one."},
       {name:"Meaning",title:"One word, two meanings",say:"These sample numbers stand for learned patterns. Does <b>capital</b> mean a city or money?"},
       {name:"Links",title:"Attention uses context",say:"In “capital of <b>France</b>,” which meaning fits? Tap a word to explore its clues."},
-      {name:"Next word",title:"Which token comes next?",say:"The bars show how likely each token is <b>in this example</b>."},
-      {name:"Loop",title:"Add it. Go again.",say:"Each new <b>token</b> helps predict the next. We group them into words here."}
+      {name:"Chances",title:"Why Paris?",say:"During <b>training</b>, the model practiced predicting the next token.",
+       context:"With this prompt, the patterns it learned make <b>Paris</b> more likely than Lyon."},
+      {name:"Model layers",title:"What happens after Paris?",say:"Here we pick the top prediction. A model can also pick a less likely token.",
+       layers:"The model processes <b>Paris</b> using clues from earlier tokens.",
+       math:"One prediction can take <b>millions of multiplications</b> and additions."},
+      {name:"Repeat",title:"One token at a time",say:"What comes after <b>Paris</b>?",
+       comma:"Even the <b>comma</b> goes through the model’s layers.",
+       reuse:"The model reuses earlier work and repeats the math for <b>each new token</b>.",
+       complete:"Even the final <b>period</b> took a prediction."}
     ],
+    exampleOdds:"Example probabilities",layerLabels:["New token","Model layers","Prediction"],
+    mathExample:"Example calculation",replySoFar:"Reply so far",
     chipLesson:{prompt:"Your message",lane:"Many calculations at once",next:"A likely next word",pieces:"Each word and its number",pair:t=>t.word+", number "+t.id},
-    prediction:{title:"A new clue",say:"The model adds <b>Paris</b> and uses it to predict what comes next."},
     fpInfo:t=>`<b>${t.word}</b>: ${t.meaning}`,
     attention:(w,l)=>`<b>${w}</b> ${l}`,
-    winner:"In this example, the model picks <b>Paris</b>, the most likely token.",
-    pass:(i,c,w)=>`“${c}” → <b>${w}</b>`,
     choices:[{word:"Paris",percent:92,color:"#ffb545"},{word:"Lyon",percent:3,color:"#55a7ff"},{word:"Marseille",percent:2,color:"#b685ff"},{word:"Berlin",percent:1,color:"#28d7bd"},{word:"Others",percent:2,color:"#ff6f91"}],
     tokens:[
       {word:"The",id:976,color:"#76d5c2",kind:"pointer word",meaning:"It says a specific thing is coming."},
@@ -95,11 +106,11 @@ export const appCopy={
       reply:"¿Cómo pasa todo eso en <b>20 segundos</b>?"
     },
     introName:"Introducción",jump:"Ir a una parada",start:"Iniciar viaje",
-    cont:"Continuar",again:"Volver a predecir",stepOf:(i,n)=>`Paso ${i} de ${n}`,ready:l=>`Sin prisa. Toca “${l}” cuando quieras seguir.`,slow:"Lento",fast:"Rápido",auto:"Auto",autoOn:"Modo automático activo: avanza solo. Toca para pausar.",autoOff:"Modo automático: que avance solo",
+    cont:"Continuar",stepOf:(i,n)=>`Paso ${i} de ${n}`,ready:l=>`Sin prisa. Toca “${l}” cuando quieras seguir.`,slow:"Lento",fast:"Rápido",auto:"Auto",autoOn:"Modo automático activo: avanza solo. Toca para pausar.",autoOff:"Modo automático: que avance solo",
     replay:"Repetir viaje",restart:"Volver al inicio",
     ...es,
     keyboard:{locale:"ES",middle:"asdfghjklñ",underline:"Francia",suggestions:["“es”","está","eso"]},
-    answer:["París,","la","Ciudad","de","la","Luz."],
+    ...reply([" París",","," la"," Ciudad"," de"," la"," Luz","."]),
     labels:{model:"6.2 Astra",effort:"Alto",ask:"Pregunta lo que quieras",message:"Mensaje",wifi:"Router Wi-Fi",tower:"Antena celular · datos móviles",provider:"Proveedor de internet",router:"router",fiber:"cable de fibra de vidrio",sea:"Fondo del océano|13,000 pies de profundidad",speed:"450 millones de mph",you:"Tu teléfono|Florida",far:"Centro de datos de la IA",dcs:"Centro de datos|Nueva York",to:"Para",
       dc:"CENTRO DE DATOS",dnsTitle:"El directorio de internet",guard:"Control de seguridad",checking:"Revisando…",ok:"✓ Autorizado",director:"Director de tráfico",busy:"ocupado",free:"libre",gpu:"GPU",fiberSize:"0,125 mm",signal:"Luz infrarroja"},
     capitalExamples:["La capital de un país", "El capital de una panadería"],
@@ -127,15 +138,21 @@ export const appCopy={
        token:"Cada parte se llama <b>token</b>. Puede ser una palabra o parte de ella."},
       {name:"Significado",title:"Una palabra, dos sentidos",say:"Estos números ilustran los patrones aprendidos. ¿<b>Capital</b> significa ciudad o dinero?"},
       {name:"Conexiones",title:"La atención usa el contexto",say:"En «la capital de <b>Francia</b>», ¿qué significa «capital»? Toca una palabra para ver las pistas."},
-      {name:"Siguiente palabra",title:"¿Qué token sigue?",say:"Estas <b>probabilidades de ejemplo</b> son para el siguiente trocito de texto."},
-      {name:"Bucle",title:"Agregarla. Otra vez.",say:"Cada <b>token</b> ayuda a predecir el siguiente. Aquí los agrupamos en palabras."}
+      {name:"Probabilidades",title:"¿Por qué París?",say:"Durante el <b>entrenamiento</b>, el modelo aprendió a predecir el siguiente token.",
+       context:"Con esta frase, los patrones que aprendió hacen que <b>París</b> sea más probable que Lyon."},
+      {name:"Capas del modelo",title:"¿Qué pasa después de París?",say:"Aquí elegimos el token más probable. El modelo también puede elegir otro.",
+       layers:"El modelo procesa <b>París</b> con las pistas de los tokens anteriores.",
+       math:"Una predicción puede requerir <b>millones de multiplicaciones</b> y sumas."},
+      {name:"Repetir",title:"Un token a la vez",say:"¿Qué sigue después de <b>París</b>?",
+       comma:"Hasta la <b>coma</b> pasa por las capas del modelo.",
+       reuse:"El modelo aprovecha el trabajo anterior y repite los cálculos con <b>cada token nuevo</b>.",
+       complete:"Incluso el <b>punto final</b> necesitó una predicción."}
     ],
+    exampleOdds:"Probabilidades de ejemplo",layerLabels:["Nuevo token","Capas del modelo","Predicción"],
+    mathExample:"Ejemplo de cálculo",replySoFar:"Respuesta hasta ahora",
     chipLesson:{prompt:"Tu mensaje",lane:"Muchos cálculos a la vez",next:"Una palabra probable",pieces:"Cada palabra y su número",pair:t=>t.word+", número "+t.id},
-    prediction:{title:"Una pista más",say:"El modelo añade <b>París</b> y usa esa pista para predecir lo que sigue."},
     fpInfo:t=>`<b>${t.word}</b>: ${t.meaning}`,
     attention:(w,l)=>`<b>${w}</b> ${l}`,
-    winner:"En este ejemplo el modelo elige <b>París</b>, el token más probable.",
-    pass:(i,c,w)=>`“${c}” → <b>${w}</b>`,
     choices:[{word:"París",percent:92,color:"#ffb545"},{word:"Lyon",percent:3,color:"#55a7ff"},{word:"Madrid",percent:2,color:"#b685ff"},{word:"Roma",percent:1,color:"#28d7bd"},{word:"Otros",percent:2,color:"#ff6f91"}],
     tokens:[
       {word:"La",id:4579,color:"#76d5c2",kind:"palabra que señala",meaning:"Avisa que viene una cosa específica."},

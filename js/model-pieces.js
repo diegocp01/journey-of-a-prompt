@@ -65,6 +65,101 @@ export function scoreTracks(chart,x,choices) {
     repeat(new THREE.BoxGeometry(),alloy(0x687e88),ticks));
 }
 
+// Three representative layers. The arithmetic symbols share one mesh,
+// and their column colors follow the token through the model.
+export function predictionLayers(ui, slab, textSprite) {
+  const root = new THREE.Group();
+  const input = slab("Paris", "#ffbf4e", .86);
+  const output = slab("Paris", "#78eacb", .86);
+  input.position.x=-3.37;
+  output.position.x=3.37;
+  root.add(input,output);
+  for (const [i,x] of [-3.37,0,3.37].entries()) {
+    const label=textSprite(ui.layerLabels[i],.53,{plain:true});
+    label.position.set(x,.92,0);
+    root.add(label);
+  }
+
+  const columns=[-1,0,1], pins=[], signs=[];
+  root.add(repeat(new RoundedBoxGeometry(.91,1.19,.19,2,.082),alloy(0x314567),
+    columns.map(x=>[x,0,0])));
+  for (const x of columns) {
+    for (const side of [-1,1]) {
+      for (let i=-2;i<=2;i++) pins.push([x+i*.145,side*.608,0,.065,.094,.086]);
+    }
+    // Plus signs alternate with multiplication signs on each layer.
+    for(let i=0;i<3;i++) for(let j=0;j<4;j++){
+      for(const angle of [0,Math.PI/2]) {
+        signs.push([x+(i-1)*.26,(j-1.5)*.26,angle+(i+j)%2*Math.PI/4]);
+      }
+    }
+  }
+  root.add(repeat(new THREE.BoxGeometry(),alloy(0xe4b75b),pins));
+  const symbols=new THREE.InstancedMesh(new THREE.BoxGeometry(.162,.042,.02),
+    new THREE.MeshBasicMaterial({toneMapped:false}),signs.length);
+  root.add(symbols);
+  const pose=new THREE.Object3D();
+  signs.forEach(([x,y,angle],i)=>{
+    pose.position.set(x,y,.105);
+    pose.rotation.z=angle;
+    pose.updateMatrix();
+    symbols.setMatrixAt(i,pose.matrix);
+  });
+  // Two arrows remain legible at rest, including with reduced motion.
+  const arrows=new THREE.Shape();
+  arrows.moveTo(-.29,-.04);arrows.lineTo(.04,-.04);arrows.lineTo(.04,-.155);
+  arrows.lineTo(.29,0);arrows.lineTo(.04,.155);arrows.lineTo(.04,.04);arrows.lineTo(-.29,.04);
+  root.add(repeat(new THREE.ShapeGeometry(arrows),new THREE.MeshBasicMaterial({color:0xafceef}),
+    [[-1.89,0,.05],[1.89,0,.05]]));
+
+  // A prediction travels back to the input before the next pass starts.
+  const path=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(3.37,-.43,0),new THREE.Vector3(3.16,-.9,0),
+    new THREE.Vector3(0,-1.01,0),new THREE.Vector3(-3.16,-.9,0),new THREE.Vector3(-3.37,-.43,0)
+  ]);
+  const wire=new THREE.Mesh(new THREE.TubeGeometry(path,48,.017,5),
+    new THREE.MeshBasicMaterial({color:0x7193ae}));
+  const signal=new THREE.Mesh(new THREE.SphereGeometry(.089,12,8),new THREE.MeshBasicMaterial({color:0xffd22a}));
+  const footer=textSprite("",.72,{plain:true});
+  root.add(wire,signal,footer);
+  function layout(center,compact) {
+    root.position.y=center;
+    root.scale.setScalar(compact ? 1.07 : 1);
+    footer.position.y=compact ? -2.48 : -1.84;
+  }
+
+  const dim=new THREE.Color(0x71839a),lit=new THREE.Color(0x52ffca);
+  let previous=-1, lastText="";
+  function update(cue,loop,still) {
+    const {input:i,count,progress}=cue;
+    const predicted=i+1<count;
+    const tokens=ui.replyTokens;
+    input.userData.setText(tokens[i].trim());
+    output.userData.setText(predicted ? tokens[i+1].trim() : "?");
+    output.userData.body.material.emissiveIntensity=predicted ? .55 : .06;
+    wire.visible=loop && count<tokens.length;
+    signal.visible=!still && cue.feedback>0;
+    if(signal.visible) path.getPointAt(cue.feedback,signal.position);
+
+    // This example demonstrates multiply-and-add, separate from the odds.
+    const math=progress<.67 ? "2 × 3 + 4 × 2" : progress<.86 ? "6 + 8" : "6 + 8 = 14";
+    const text=loop ? tokens.slice(0,count).join("").trim()+"|"+ui.replySoFar : math+"|"+ui.mathExample;
+    footer.visible=loop || cue.phase==="math";
+    if(footer.visible && text!==lastText){
+      footer.userData.set(text);
+      lastText=text;
+    }
+    const column=still ? 9 : Math.floor(progress*9);
+    if(previous===column) return;
+    previous=column;
+    for(let k=0;k<signs.length;k++){
+      symbols.setColorAt(k, Math.floor(k/8) < column ? lit : dim);
+    }
+    symbols.instanceColor.needsUpdate=true;
+  }
+  return {root,layout,update};
+}
+
 export function patternBoard(ms) {
   // Beneath the projected vectors, bus traces turn through two 45° bends to
   // solder pads. The center stays quiet to keep the tokens visually dominant.

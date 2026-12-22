@@ -36,6 +36,14 @@ for (const [language, lesson] of Object.entries(appCopy)) {
     const {choices, answer} = lesson;
     assert.equal(choices.reduce((sum, row) => sum + row.percent, 0), 100);
     assert.ok(choices.every(row => row.percent > 0 && row.percent <= choices[0].percent));
-    assert.equal(answer[0].replace(/,$/, ""), choices[0].word);
+    assert.equal(lesson.replyTokens[0], " " + choices[0].word);
+    assert.equal(lesson.replyTokens.join(""), " " + answer.join(" "));
+  });
+
+  test(language + " predicts the comma and period separately in the o200k_base example", () => {
+    const expected = language === "en"
+      ? [" Paris", ",", " the", " City", " of", " Light", "."]
+      : [" París", ",", " la", " Ciudad", " de", " la", " Luz", "."];
+    assert.deepEqual(lesson.replyTokens, expected);
   });
 }

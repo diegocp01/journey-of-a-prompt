@@ -75,3 +75,15 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:220px;pointer
 @media(min-width:901px){.top,.bottom{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}
   .top{top:max(16px,env(safe-area-inset-top))}.bottom{bottom:max(10px,env(safe-area-inset-bottom))}}
 @media(max-width:900px){.caption{top:52px}}
+
+/* Keep the model and its captions separate on short phone screens. */
+@media(max-height:540px) and (orientation:landscape){
+  .caption:has([data-sub]){top:max(9px,env(safe-area-inset-top))}
+  .caption:has([data-sub]) h2{font-size:clamp(19px,5.7vh,27px);margin:4px 0}
+  .caption:has([data-sub]) .ln{font-size:clamp(14px,4vh,17px);max-width:38em}
+}
+@media(max-width:420px) and (max-height:620px) and (orientation:portrait){
+  .caption:has([data-sub]){top:max(36px,env(safe-area-inset-top))}
+  .caption:has([data-sub]) h2{font-size:1.45rem;margin:6px 0}
+  .caption:has([data-sub]) .ln{font-size:1rem}
+}
