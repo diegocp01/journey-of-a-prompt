@@ -169,6 +169,7 @@ export function detailMiniatures(root, phone, tower, dc) {
     ivory = finish(0xe4dfcd, 0.47),
     bronze = finish(0xc79455, 0.4, 0.72),
     green = finish(0x586c57, 0.9),
+    palm = finish(0x5f8a45, 0.6),
     rock = finish(0x788682, 0.91);
   base.add(box(16.44, 0.12, 3.56, 0.055), graphite, 0.1, -0.61, 0);
   base.add(box(16.37, 0.035, 3.5, 0.015), bronze, 0.1, -0.553, 0);
@@ -218,11 +219,44 @@ export function detailMiniatures(root, phone, tower, dc) {
     hall.add(new THREE.BoxGeometry(0.055, 1.02, 0.041), metal, -1.835, 1.04, -1.14 + i * 0.099);
   for (const x of [-1.59, 1.58])
     hall.add(new THREE.CylinderGeometry(0.044, 0.044, 2.26, 8), metal, x, 1.19, -1.43);
+  palm.side = THREE.DoubleSide;
+  // Palms stand by the phone, because its owner is in Florida.
+  for (const [x, z, h, lean] of [
+    [-4.72, -1.23, 0.92, 0.09],
+    [-4.3, -1.02, 0.66, -0.07],
+    [-3.8, -1.39, 1.08, 0.12],
+  ]) {
+    const trunk = new THREE.CatmullRomCurve3([0, 0.35, 0.7, 1].map((t) => new THREE.Vector3(x + lean * t * t, h * t, z)));
+    base.add(new THREE.TubeGeometry(trunk, 14, 0.021, 10), bronze);
+    const crown = trunk.getPoint(1);
+    for (let i = 0; i < 17; i++) {
+      // Each frond is a folded blade of narrow leaflets that arches under its own weight.
+      const reach = h * (0.36 + 0.06 * Math.sin(i * 4.7)),
+        lift = 0.75 - (i % 3) * 0.5,
+        points = [],
+        faces = [];
+      for (let k = 0; k <= 12; k++) {
+        const t = k / 12,
+          out = reach * t,
+          y = reach * (lift * t - (0.75 + 0.25 * (i % 2)) * t * t),
+          wide = reach * 0.2 * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.08)) ** 0.7 * (k % 2 ? 1 : 0.62);
+        points.push(out, y, 0, out + 0.012, y - wide * 0.45, wide, out + 0.012, y - wide * 0.45, -wide);
+        if (k) {
+          const a = k * 3 - 3,
+            b = k * 3;
+          faces.push(a, a + 1, b, b, a + 1, b + 1, a, b, a + 2, b, b + 2, a + 2);
+        }
+      }
+      const frond = new THREE.BufferGeometry();
+      frond.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+      frond.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((points.length / 3) * 2), 2));
+      frond.setIndex(faces);
+      frond.computeVertexNormals();
+      base.add(frond, palm, crown.x, crown.y, crown.z, 0, i * 2.4, 0);
+    }
+  }
   // Trees and weathered stones convey the scale of the diorama without obscuring its path.
   for (const [x, z, h] of [
-    [-4.7, -1.23, 0.62],
-    [-4.3, -1.05, 0.46],
-    [-3.8, -1.39, 0.69],
     [3.3, -1.15, 0.52],
     [3.54, -1.36, 0.71],
     [7.82, -1.1, 0.52],

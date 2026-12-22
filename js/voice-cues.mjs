@@ -1,8 +1,8 @@
 // Seconds into the shipped recordings. These are speech cues, independent
 // of the example timer in the corner and the speed of a device's renderer.
 export const cues = {
-  en: { gpuAnswer: 6.65, city: 3.80, money: 5.95, cellular: 5.12, cables: 6.66, building: 4.45, returned: 7.85 },
-  es: { gpuAnswer: 11.06, city: 4.92, money: 7.58, cellular: 6.60, cables: 8.02, building: 5.55, returned: 9.85 }
+  en: { city: 3.80, money: 5.95, cellular: 5.12, cables: 6.66, building: 4.45, returned: 7.85 },
+  es: { city: 4.92, money: 7.58, cellular: 6.60, cables: 8.02, building: 5.55, returned: 9.85 }
 };
 
 // Place the Send press, cable crossing, data center and return on the

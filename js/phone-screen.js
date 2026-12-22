@@ -167,8 +167,8 @@ function conversation(g, ui, state) {
   if (state.delivery==='sealed' || state.delivery==='unlocked') {
     const {x,y,width}=phoneLayout.reply;
     const half=width/2, h=width*.36;
-    pill(g,x-half,y-h,width,2*h,4,'#b7a588','#846843');
-    line(g,[[x-half+2,y-h+2],[x,y+5],[x+half-2,y-h+2]],'#ffdf94',2.6);
+    pill(g,x-half,y-h,width,2*h,4,'#f2bb42','#a06d16');
+    line(g,[[x-half+2,y-h+2],[x,y+5],[x+half-2,y-h+2]],'#fff0c2',2.6);
     const lockX=x+half-17, lockY=y+h-19;
     const lift=state.delivery==='unlocked'?7:0;
     g.strokeStyle='#f5f1e3'; g.lineWidth=3; g.beginPath();

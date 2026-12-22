@@ -37,7 +37,7 @@ export const appCopy={
     ...reply([" Paris",","," the"," City"," of"," Light","."]),
     labels:{model:"6.2 Astra",effort:"High",ask:"Ask anything",message:"Message",wifi:"Wi-Fi router",tower:"Cell tower · mobile data",provider:"Internet provider",router:"router",fiber:"glass fiber cable",sea:"Ocean floor|13,000 feet deep",speed:"450 million mph",you:"Your phone|Florida",far:"The AI's data center",dcs:"Data center|New York",to:"To",
       dc:"DATA CENTER",dnsTitle:"The internet's address book",guard:"Security check",checking:"Checking…",ok:"✓ Allowed",director:"Traffic director",busy:"busy",free:"free",gpu:"GPU",fiberSize:"0.125 mm",signal:"Infrared light"},
-    capitalExamples:["A capital city", "Money for a bakery"],
+    capitalExamples:["City", "Money"],
     cutaway:{shore:"What if the computers were overseas?",follow:"Follow the <b>red cable</b> from the beach into the sea.",inside:"Let’s look inside the <b>same cable</b>.",armor:"Steel armor",protect:"Protects the fibers",diameter:"Diameter of a bare glass fiber",falseColor:"Invisible to us, shown in green"},
     stops:[
       {name:"Your phone",title:"Can you finish this sentence?",say:"Tap the <b>blue arrow</b> to ask ChatGPT.",action:"Send",
@@ -55,7 +55,8 @@ export const appCopy={
       {name:"Trip home",title:"The trip home",say:"In this example, the reply arrives <b>all at once</b>.",action:"Open answer",
        beats:[["Your phone unlocks the reply",["Here, the whole answer appears <b>at once</b>.","Other replies can appear <b>bit by bit</b>."]]]}
     ],
-    finale:["Where did the time go?",[["20 seconds","from Send to reply in this example. The time can vary."],"The AI spent most of that time <b>building the reply</b>.","Your next reply could be <b>faster or slower</b>."]],
+    finale:["Where did the time go?",[["20 seconds","from Send to reply in this example. The time can vary."],"The AI spent most of that time <b>building the reply</b>.",["20 seconds","for one answer. Yours may vary."]]],
+    ending:"From Send to Paris",
     subs:[
       {name:"Words to numbers",title:"How does AI read words?",say:"First, it splits your message into pieces.",
        numbers:"Here, each word gets its own <b>ID number</b>.",
@@ -74,7 +75,7 @@ export const appCopy={
     ],
     exampleOdds:"Example probabilities",layerLabels:["New token","Model layers","Prediction"],
     mathExample:"Example calculation",replySoFar:"Reply so far",
-    chipLesson:{prompt:"Your message",lane:"Many calculations at once",next:"A likely next word",pieces:"Each word and its number",pair:t=>t.word+", number "+t.id},
+    chipLesson:{prompt:"Your message",next:"A likely next word",pieces:"Each word and its number",pair:t=>t.word+", number "+t.id},
     fpInfo:t=>`<b>${t.word}</b>: ${t.meaning}`,
     attention:(w,l)=>`<b>${w}</b> ${l}`,
     choices:[{word:"Paris",percent:92,color:"#ffb545"},{word:"Lyon",percent:3,color:"#55a7ff"},{word:"Marseille",percent:2,color:"#b685ff"},{word:"Berlin",percent:1,color:"#28d7bd"},{word:"Others",percent:2,color:"#ff6f91"}],
@@ -113,7 +114,7 @@ export const appCopy={
     ...reply([" París",","," la"," Ciudad"," de"," la"," Luz","."]),
     labels:{model:"6.2 Astra",effort:"Alto",ask:"Pregunta lo que quieras",message:"Mensaje",wifi:"Router Wi-Fi",tower:"Antena celular · datos móviles",provider:"Proveedor de internet",router:"router",fiber:"cable de fibra de vidrio",sea:"Fondo del océano|13,000 pies de profundidad",speed:"450 millones de mph",you:"Tu teléfono|Florida",far:"Centro de datos de la IA",dcs:"Centro de datos|Nueva York",to:"Para",
       dc:"CENTRO DE DATOS",dnsTitle:"El directorio de internet",guard:"Control de seguridad",checking:"Revisando…",ok:"✓ Autorizado",director:"Director de tráfico",busy:"ocupado",free:"libre",gpu:"GPU",fiberSize:"0,125 mm",signal:"Luz infrarroja"},
-    capitalExamples:["La capital de un país", "El capital de una panadería"],
+    capitalExamples:["Ciudad", "Dinero"],
     cutaway:{shore:"¿Y si la IA estuviera al otro lado del mar?",follow:"Sigue el <b>cable rojo</b> desde la playa hasta el fondo.",inside:"Veamos el <b>mismo cable</b> por dentro.",armor:"Armadura de acero",protect:"Protege las fibras",diameter:"Diámetro de una fibra de vidrio",falseColor:"Invisible para nosotros, aquí en verde"},
     stops:[
       {name:"Tu teléfono",title:"¿Puedes completar la frase?",say:"Toca la <b>flecha azul</b> para preguntarle a ChatGPT.",action:"Enviar",
@@ -131,7 +132,8 @@ export const appCopy={
       {name:"Viaje de regreso",title:"El viaje de vuelta",say:"En este ejemplo, la respuesta llega <b>de una vez</b>.",action:"Abrir respuesta",
        beats:[["Tu teléfono abre la respuesta",["Aquí aparece <b>toda de una vez</b>.","Otras respuestas pueden aparecer <b>poco a poco</b>."]]]}
     ],
-    finale:["¿En qué se fue el tiempo?",[["20 segundos","del envío a la respuesta en este ejemplo. El tiempo puede variar."],"La IA dedicó casi todo ese tiempo a <b>preparar la respuesta</b>.","La próxima respuesta podría tardar <b>más o menos</b>."]],
+    finale:["¿En qué se fue el tiempo?",[["20 segundos","del envío a la respuesta en este ejemplo. El tiempo puede variar."],"La IA dedicó casi todo ese tiempo a <b>preparar la respuesta</b>.",["20 segundos","en este ejemplo. El tuyo puede variar."]]],
+    ending:"De Enviar a París",
     subs:[
       {name:"De palabras a números",title:"¿Cómo lee la IA?",say:"Primero divide tu mensaje en partes.",
        numbers:"Aquí, cada palabra tiene su propio <b>número</b>.",
@@ -150,7 +152,7 @@ export const appCopy={
     ],
     exampleOdds:"Probabilidades de ejemplo",layerLabels:["Nuevo token","Capas del modelo","Predicción"],
     mathExample:"Ejemplo de cálculo",replySoFar:"Respuesta hasta ahora",
-    chipLesson:{prompt:"Tu mensaje",lane:"Muchos cálculos a la vez",next:"Una palabra probable",pieces:"Cada palabra y su número",pair:t=>t.word+", número "+t.id},
+    chipLesson:{prompt:"Tu mensaje",next:"Una palabra probable",pieces:"Cada palabra y su número",pair:t=>t.word+", número "+t.id},
     fpInfo:t=>`<b>${t.word}</b>: ${t.meaning}`,
     attention:(w,l)=>`<b>${w}</b> ${l}`,
     choices:[{word:"París",percent:92,color:"#ffb545"},{word:"Lyon",percent:3,color:"#55a7ff"},{word:"Madrid",percent:2,color:"#b685ff"},{word:"Roma",percent:1,color:"#28d7bd"},{word:"Otros",percent:2,color:"#ff6f91"}],

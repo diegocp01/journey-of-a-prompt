@@ -1,5 +1,4 @@
 import {Vector3} from 'three';
-import {dieSurface} from './silicon.js';
 // These two stops share the tour's actual prompt, prediction and example token IDs.
 const lesson = document.getElementById('chipLesson');
 
@@ -16,6 +15,8 @@ function flowArrow() {
   return arrow;
 }
 
+// The prompt and the unknown answer frame an open space. The real 3D board
+// is moved behind that space every frame (see frameGpu in main.js).
 function chipDiagram(ui) {
   const copy = ui.chipLesson;
   const flow = node('div', 'chip-flow');
@@ -27,24 +28,19 @@ function chipDiagram(ui) {
     quote.append(node('span', '', line));
   });
   prompt.append(quote);
-
-  const process = node('div', 'chip-process');
-  const housing = node('div', 'chip-package');
-  housing.setAttribute('aria-hidden', 'true');
-  const face = node('div', 'chip-face');
-  face.append(node('span', 'chip-engraving', ui.labels.gpu));
-  const die = node('div', 'chip-die');
-  const silicon = dieSurface();
-  silicon.className = 'chip-core';
-  die.append(silicon);
-  face.append(die);
-  housing.append(face);
-  process.append(housing, node('strong', 'chip-sr', ui.labels.gpu), node('span', 'chip-process-caption', copy.lane));
-
+  const board = node('div', 'chip-board');
+  board.setAttribute('role', 'img');
+  board.setAttribute('aria-label', ui.labels.gpu);
   const result = node('div', 'chip-result');
-  result.append(node('span', 'chip-label', copy.next), node('strong', 'chip-prediction', ui.choices[0].word));
-  flow.append(prompt, flowArrow(), process, flowArrow(), result);
+  result.append(node('span', 'chip-label', copy.next), node('strong', 'chip-prediction', '?'));
+  flow.append(prompt, flowArrow(), board, flowArrow(), result);
   return flow;
+}
+
+// Where the board belongs on screen, or null when that lesson is not open.
+export function boardSpace() {
+  if (lesson.hidden || lesson.dataset.mode !== 'gpu') return null;
+  return lesson.querySelector('.chip-board').getBoundingClientRect();
 }
 
 // Keep each number with its word. The plain-text prompt separates into the
@@ -137,7 +133,6 @@ export function layoutTokenControls(tokens, camera) {
 }
 
 export function showChipLesson(ui, mode) {
-  lesson.classList.remove('answered');
   lesson.dataset.mode = mode;
   lesson.replaceChildren(mode === 'gpu' ? chipDiagram(ui) : tokenDiagram(ui));
   lesson.hidden = false;

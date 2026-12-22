@@ -22,13 +22,16 @@ import {createPhotoGrip} from './phone-grip.js';
 import {paintPhone,phoneLayout,phoneMapFragment} from './phone-screen.js';
 import {createForest,scatter,createClouds,tickNature,landGround,distantRidges} from './nature.js';
 import {createCity} from './city.js';
+import {createFloridaTrees} from './florida-trees.js';
+import {createProviderStreet,onProviderStreet,providerPlanting} from './provider-street.js';
 import {byteHardware} from './byte-stage.js';
 import {makeEnvelope} from './envelope.js';
 import {addEarth} from './earth.js';
+import {createGlobeRoute} from './globe-route.js';
 import {createIntro,INTRO_AT} from './intro.js';
 import {createCableCutaway,CUT_AT,CUT_SHOTS,JACKET_RADIUS} from './cable-cutaway.js';
 import {tickCaustics} from './caustics.js';
-import {seaDetail,hallDetail,modelDetail} from './detail.js';
+import {seaDetail,hallDetail} from './detail.js';
 import {createWritingDesk} from './writing-desk.js';
 import {cableCorridor} from './right-of-way.js';
 import {buildTowerHardware, dressTowerCabinet, dressRoadsideNode, dressLandingStation} from './field-equipment.js';
@@ -36,9 +39,12 @@ import {createHomeDetails,inCottageParcel} from './home.js';
 
 import {seaY,bedHeight,SUBMERGED_LAYER} from './seafloor.js';
 import {armouredCableMaterial} from './subsea-hardware.js';
-import {showChipLesson, hideChipLesson, updateTokenLesson, layoutTokenControls} from './chip-lesson.js';
+import {boardSpace, showChipLesson, hideChipLesson, updateTokenLesson, layoutTokenControls} from './chip-lesson.js';
+import {BOARD} from './gpu-board.js';
+import {createChipWorld} from './chip-world.js';
+import {createCapitalModels} from './capital-models.js';
 import {lobbyTerrazzo, rackFront, rackRear, acceleratorRack, securityVestibule, serviceAisle, chillerGuards, facilityEntrance} from './data-center.js';
-import {tokenHousing, fingerprintSockets, scoreTracks, predictionLayers, patternBoard, displayCell} from './model-pieces.js';
+import {tokenHousing, fingerprintSockets, scoreTracks, predictionLayers, displayCell} from './model-pieces.js';
 
 /* =====================================================================
    COPY
@@ -367,6 +373,16 @@ const labels=[],roadLabels=[];
 function label(key,x,y,z,size,o={plain:true}){
   const sp=textSprite(ui.labels[key],size,o);sp.position.set(x,y,z);world.add(sp);labels.push({sp,key});return sp;
 }
+// Slide a sign sideways when a narrow screen would cut off its first letters.
+function keepOnScreen(sign){
+  sign.center.x=.5;
+  if(!sign.visible || camera.aspect>=1) return;
+  const spot=sign.getWorldPosition(tmpV),far=spot.distanceTo(camera.position);
+  const half=sign.scale.x/2/(far*Math.tan(camera.fov*Math.PI/360)*camera.aspect),room=.96-half;
+  spot.project(camera);
+  if(far>14 || room<=0 || Math.abs(spot.x)>1) return;
+  sign.center.x+=(spot.x-THREE.MathUtils.clamp(spot.x,-room,room))/(2*half);
+}
 function glowTex(){
   const ct=canvasTex(128,128,(g)=>{const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.35,"rgba(255,255,255,.35)");gr.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=gr;g.fillRect(0,0,128,128);});
   ct.redraw();return ct.tex;
@@ -422,7 +438,7 @@ const ZONES={
   room:{fog:0xc0d5e6,den:.003,sun:.77,hemi:.87,fill:0,exp:.93,env:.38},
   sea:{fog:0x062635,den:.073,sun:0,hemi:.32,fill:58,exp:1.02,env:.1},
   dc:{fog:0x091321,den:.018,sun:0,hemi:.39,fill:42,exp:1,env:.26},
-  model:{fog:0x07061c,den:.009,sun:0,hemi:.7,fill:26,exp:1.05,env:.3},
+  model:{fog:0x07162b,den:.026,sun:0,hemi:.42,fill:20,exp:1.05,env:.42},
   space:{fog:0x020617,den:0,sun:2.6,hemi:.5,fill:0,exp:1.05,env:.08}
 };
 const zoneCur={fog:new THREE.Color(0xb9d3ea),den:.0026,sun:.55,hemi:1.25,fill:0,exp:.92,env:.5};
@@ -457,18 +473,26 @@ const inlandFiberPoints=[[43,.1,-7],[55,.1,-3.2],[70,.1,-1.6],[80,.1,-3.6],[90,.
     if(x>296&&x<404&&Math.abs(z)<31) continue;
     if(inCottageParcel(x,z)) continue;
     if(Math.hypot(x-42,z+8)<11) continue;           /* keep the cell tower's fenced yard clear */
+    if(onProviderStreet(x,z)) continue;
     spots.push({x,z,s,rot:forestRand()*6.28});
   }
-  createForest(landscape,spots);
+  // Florida grows palms and spreading oaks; New York keeps its firs.
+  const north=spots.filter(p=>p.x>200),south=spots.filter(p=>p.x<200).map(p=>{
+    // Oaks reach far sideways, so they stand back from the road and the tower.
+    const wide=p.x<104 && Math.abs(p.z)>17 && Math.hypot(p.x-42,p.z+8)>17 && !onProviderStreet(p.x,p.z,5) && p.rot<2.7;
+    return {...p,kind:wide?"oak":"palm",s:wide ? .82+.26*p.s : .74+.3*p.s};
+  });
+  createForest(landscape,north);
+  createFloridaTrees(landscape,south,{pbr});
   /* undergrowth: real grass, ferns, shrubs and mossy rocks (Poly Haven, CC0), scattered where the camera goes */
   {
     let seed=99;const R=()=>(seed=(seed*1664525+1013904223)>>>0)/4294967296;
     const serviceRoute=new THREE.CatmullRomCurve3(inlandFiberPoints.map(v3),false,"catmullrom",.4).getSpacedPoints(78);
-    const clear=(x,z)=>!inCottageParcel(x,z)&&!serviceRoute.some(p=>Math.abs(x-p.x)<2 && z>p.z-1.15 && z<p.z+3.1)&&!(x>34.4&&x<49.6&&z>-16.6&&z<-3)&&!(x>260&&x<302&&Math.abs(z)<15.5)&&!(Math.abs(x)<2.5&&Math.abs(z)<2.5)&&!(x>296&&x<404&&Math.abs(z)<31)&&!(x>127&&x<253);
+    const clear=(x,z)=>!inCottageParcel(x,z)&&!onProviderStreet(x,z)&&!serviceRoute.some(p=>Math.abs(x-p.x)<2 && z>p.z-1.15 && z<p.z+3.1)&&!(x>34.4&&x<49.6&&z>-16.6&&z<-3)&&!(x>260&&x<302&&Math.abs(z)<15.5)&&!(Math.abs(x)<2.5&&Math.abs(z)<2.5)&&!(x>296&&x<404&&Math.abs(z)<31)&&!(x>127&&x<253);
     const ring=(n,cx,cz,r0,r1)=>{const out=[];let tries=0;while(out.length<n&&tries++<n*30){const a=R()*6.283,r=r0+(r1-r0)*Math.sqrt(R()),x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;if(clear(x,z)) out.push({x,z,rot:R()*6.28});}return out;};
     const spread=(n,lo,hi)=>[...ring(n*.5,42,-8,1.2,26),...ring(n*.28,14,0,3.5,24),...ring(n*.22,280,2,3,20)].map(q=>({...q,s:lo+R()*(hi-lo)}));
     plant("grass_medium_02",m=>scatter(landscape,m,spread(380,1.5,2.8),{cast:false,maxTris:1800}));
-    plant("fern_02",m=>scatter(landscape,m,spread(90,1.1,2)));
+    plant("fern_02",m=>scatter(landscape,m,[...spread(90,1.1,2),...providerPlanting]));
     plant("shrub_03",m=>scatter(landscape,m,spread(60,1.2,2.2)));
     /* mossy rocks, one at each spot */
     model("rock_moss_set_01",m=>scatter(landscape,m,[[24,-22],[60,-19],[58,9],[26,12],[12,-17],[-9,14],[254,-19],[256,20],[84,-24],[100,13],[33,-2],[51,-12],[70,6],[18,-9],[8,12],[90,-9]].filter(([x,z])=>clear(x,z)).map(([x,z])=>({x,z,rot:R()*6.28,s:.6+R()*.7,y:-.12})),{maxTris:11500}));
@@ -478,11 +502,14 @@ const inlandFiberPoints=[[43,.1,-7],[55,.1,-3.2],[70,.1,-1.6],[80,.1,-3.6],[90,.
     const yard=new THREE.Mesh(new THREE.PlaneGeometry(14,12.4),new THREE.MeshStandardMaterial({map:gv.tex,bumpMap:gv.tex,bumpScale:.6,roughness:.97,envMapIntensity:.08}));
     yard.rotation.x=-Math.PI/2;yard.position.set(42,.012,-9.8);yard.receiveShadow=true;landscape.add(yard);
   }
-  distantRidges(landscape,[[-40,-190,90,26],[70,210,110,30],[180,-240,120,34],[330,230,130,30],[430,-210,120,28],[-120,160,100,24]]);
+  distantRidges(landscape,/* Florida's horizon is flat */[[-40,-190,90,9],[70,210,110,10],[180,-240,120,11],[330,230,130,30],[430,-210,120,28],[-120,160,100,8]]);
 }
 
 /* a town at each end of the trip (see city.js) */
 createCity(landscape,[[-70,112,-150,-58],[-70,112,58,150],[256,440,-160,-64],[256,440,64,160]]);
+
+/* the internet provider's office, on the street behind its cabinet */
+createProviderStreet(landscape,{pbr});
 
 /* phone screen */
 let phoneState={mode:"draft",bits:null,words:[]};
@@ -744,7 +771,7 @@ const dnsTex=canvasTex(1024,683,(g,w,h)=>{
 const dataHallFittings=new THREE.Group(),roofHardware=new THREE.Group();
 const campus=new THREE.Group();campus.name="New York data center";
 world.add(campus);campus.add(dataHallFittings,roofHardware);
-let secState="idle",tickGate,laser,greenMats=[],chips=[],nums=[],archStrips;
+let secState="idle",tickGate,laser,gpuBoards,greenMats=[],chips=[],nums=[],archStrips;
 const secTex=canvasTex(640,150,(g,w,h)=>{
   const L=ui.labels,ok=secState==="ok";
   g.fillStyle=ok?"#0b2a1a":"#0a0f1a";g.fillRect(0,0,w,h);
@@ -856,7 +883,7 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
   /* the open GPU rack */
   const gr=new THREE.Group();dataHallFittings.add(gr);
   hallBox(GX-.4,GX+.4,0,2.3,3.63,4.8,side,{parent:gr,cast:false});
-  acceleratorRack(dataHallFittings,GX,chips);
+  gpuBoards=acceleratorRack(dataHallFittings,GX,chips,roomEnv);
   for(let i=0;i<8;i++){const s=textSprite(["0.12","−0.87","0.45","0.91","−0.33","0.08","−0.52","0.67"][i],.07,{bg:"rgba(8,12,26,.6)",color:"#7dffb0",border:"rgba(125,255,176,.4)"});s.visible=false;dataHallFittings.add(s);nums.push(s);}
 }
 
@@ -864,8 +891,9 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
    THE HERO: a sealed envelope of light
    ===================================================================== */
 const hero=new THREE.Group(),heroIn=new THREE.Group();hero.add(heroIn);scene.add(hero);
-const PAPER_DAY=new THREE.Color(0xe7d9bd),PAPER_DARK=new THREE.Color(0xfbf3df);
-let heroS=.7,heroVis=0,heroScaleOverride=null,lockOn=0,lockGoal=0,lightOn=0,lightGoal=0,heroDark=0,heroPaper,heroFlap,heroGlow;
+const PAPER_DAY=new THREE.Color(0xffcb66),PAPER_DARK=new THREE.Color(0xfbf3df);
+const PAPER_GLOW_DAY=new THREE.Color(0xffa928),PAPER_GLOW_DARK=new THREE.Color(0xffe9c4);
+let heroS=.7,heroVis=0,heroScaleOverride=null,lockOn=0,lockGoal=0,lightOn=0,lightGoal=0,heroDark=0,heroGold=1,heroPaper,heroFlap,heroGlow,heroHalo;
 const lockG=new THREE.Group();
 let mapEnvelopeRim;
 {
@@ -877,6 +905,9 @@ let mapEnvelopeRim;
   mapEnvelopeRim.visible=false;heroIn.add(mapEnvelopeRim);
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffc04a,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.7}));
   glow.scale.set(.3,.3,1);glow.material.opacity=0;glow.position.z=-.02;heroIn.add(glow);heroGlow=glow;
+  // Added light vanishes against a bright sky or lawn. By day the halo tints what is behind it instead.
+  heroHalo=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffb01f,depthWrite:false,transparent:true,opacity:0,fog:false,toneMapped:false}));
+  heroHalo.scale.set(.44,.36,1);heroHalo.position.z=-.03;heroIn.add(heroHalo);
   tap(body,()=>current!==MODEL&&!done&&!busy,()=>mainAction());
 }
 const heroLight=new THREE.PointLight(0xffc870,0,0,2);hero.add(heroLight);
@@ -969,33 +1000,13 @@ const HOME_LL=[28.4,-81.5],FAR_LL=[40.71,-74.01],GDIR=ll(35.2,-73.8,1);
 const floridaDirection=ll(...HOME_LL,1);
 let regionZoom=1,routeProgress=0,matchWeight=0;
 const flightMatch=V(0,0,0),flightPoint=V(0,0,0),flightView=V(0,0,0);
-const routeCurve=new THREE.CatmullRomCurve3(arcPts(HOME_LL,FAR_LL,64,.085)),ROUTE_SEG=120;
-// Draw the traveling light inside the route itself. Its footprint follows the
-// curve and shares the route's depth at every camera angle.
-const routeMaterial=new THREE.ShaderMaterial({
-  uniforms:{head:{value:0},gold:{value:new THREE.Color(0xffbd48)},glint:{value:new THREE.Color(0xfff0c4)}},
-  vertexShader:`
-    varying float along, facing;
-    void main(){
-      facing=abs(dot(normalize(normalMatrix*normal),normalize(-(modelViewMatrix*vec4(position,1.)).xyz)));
-      along=uv.x;
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-    }`,
-  fragmentShader:`
-    varying float along, facing;
-    uniform float head;
-    uniform vec3 gold,glint;
-    void main(){
-      float light=1.-smoothstep(0.,.10,abs(along-head));
-      float tick=1.-smoothstep(.04,.13,abs(fract(along*12.+.5)-.5));
-      vec3 trail=mix(gold,glint,max(light,tick*.75));
-      gl_FragColor=vec4(mix(vec3(.025,.052,.082),trail*1.4,smoothstep(.24,.75,facing)),1.);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`
-});
-const routeTube=new THREE.Mesh(new THREE.TubeGeometry(routeCurve,ROUTE_SEG,.022,6),routeMaterial);
-let web,spaceStars;
+const routeCurve=new THREE.CatmullRomCurve3((()=>{
+  // Bow out over the Atlantic, the way the undersea cable leaves the coast.
+  const east=ll(...HOME_LL,1).cross(ll(...FAR_LL,1)).normalize().negate(),pts=arcPts(HOME_LL,FAR_LL,64,.085);
+  return pts.map((p,i)=>{const r=p.length();return p.addScaledVector(east,.85*Math.sin(Math.PI*i/64)).setLength(r);});
+})());
+const globeRoute=createGlobeRoute(globe,routeCurve,GLOW);
+let web,spaceStars,earth;
 function endpointMarker(color){
   const icon=canvasTex(80,80,g=>{
     for(const [radius,fill] of [[35,"#142038"],[29,"white"],[22,color]]){
@@ -1011,14 +1022,11 @@ function endpointMarker(color){
 }
 function setRoute(progress){
   routeProgress=progress;
-  routeTube.geometry.setDrawRange(0,Math.floor(ROUTE_SEG*progress)*36);
-  // Let the leading highlight settle into the destination when the trip arrives.
-  routeMaterial.uniforms.head.value=progress+.1*smooth(.9,1,progress);
+  globeRoute.setRoute(progress);
 }
 function setWeb(p){webP=p;web.geometry.instanceCount=Math.floor(web.userData.n*p);}
 {
-  addEarth(globe,GR);
-  routeTube.geometry.setDrawRange(0,0);globe.add(routeTube);
+  earth=addEarth(globe,GR);
   [[HOME_LL,"you"],[FAR_LL,"dcs"]].forEach(([p,key],i)=>{
     // Dark rims keep both endpoints legible over bright cloud and land.
     const dot=endpointMarker(i ? "#ffb84f" : "#53cfff");
@@ -1188,18 +1196,8 @@ window.addEventListener("resize",stageFit);
    INSIDE THE MODEL
    ===================================================================== */
 const ms=new THREE.Group();ms.position.set(MX,0,0);scene.add(ms);
-{
-  const grid=new THREE.GridHelper(120,120,0x4a36a0,0x241a55);grid.material.transparent=true;grid.material.opacity=.55;ms.add(grid);
-  const pp=[];for(let i=0;i<1100;i++) pp.push((Math.random()-.5)*70,Math.random()*16,-24+Math.random()*34);
-  const pg=new THREE.BufferGeometry();pg.setAttribute("position",new THREE.Float32BufferAttribute(pp,3));
-  ms.add(new THREE.Points(pg,new THREE.PointsMaterial({map:GLOW,color:0xa692ff,size:.12,transparent:true,opacity:.7,depthWrite:false,blending:THREE.AdditiveBlending})));
-  const lx=[-15,-5,5,15],lp=[],nodes=new THREE.InstancedMesh(new THREE.SphereGeometry(.2,12,12),E(0x9b85d3,.58),28),d=new THREE.Object3D();
-  lx.forEach((x,c)=>{for(let k=0;k<7;k++){d.position.set(x,1.2+k*1.5,-16);d.updateMatrix();nodes.setMatrixAt(c*7+k,d.matrix);if(c<3) for(let j=0;j<7;j++) lp.push(x,1.2+k*1.5,-16,lx[c+1],1.2+j*1.5,-16);}});
-  ms.add(nodes);
-  const lg=new THREE.BufferGeometry();lg.setAttribute("position",new THREE.Float32BufferAttribute(lp,3));
-  ms.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x8174bd,transparent:true,opacity:.086})));
-}
-patternBoard(ms);
+const chipWorld=createChipWorld(ms,{glow:GLOW,envMap:roomEnv});
+const capitals=createCapitalModels(ms,{envMap:roomEnv,font:FONT});
 const words=new THREE.Group();ms.add(words);
 // Keep the probability chart on the same optical axis as the prompt.
 const CX=-1.55;
@@ -1265,6 +1263,7 @@ function rebuildWords(){
     const p=textSprite(c.percent+"%",.4,{bg:"rgba(8,12,26,.6)"});p.position.set(CX+.3+len+.75,y,0);chart.add(p);
     chartBars.push({b,len,p});
   });
+  capitals.setLabels(ui.capitalExamples);
   layers=predictionLayers(ui,slab,textSprite);
   layers.root.position.y=ROW_Y;
   words.add(layers.root);
@@ -1290,15 +1289,17 @@ function selectAttention(f){
     const terminal=new THREE.Mesh(new THREE.TorusGeometry(.077,.018,6,20),new THREE.MeshBasicMaterial({color:ui.tokens[ln.from].color}));
     terminal.position.copy(b);arcGroup.add(terminal);
     const total=geo.index.count;geo.setDrawRange(0,0);
-    arcGroup.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:ui.tokens[ln.from].color})));
+    arcGroup.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:ui.tokens[ln.from].color,emissive:ui.tokens[ln.from].color,emissiveIntensity:.42,roughness:.26,metalness:.3,envMap:roomEnv,envMapIntensity:.7})));
     tween(i*.12,.8,p=>{
       geo.setDrawRange(0,Math.floor(total*p/3)*3);
       signal.visible=p<1;curve.getPointAt(p,signal.position);
     },ease);
   });
+  // France settles it: this capital is a city.
+  if(f===3) at(1,()=>{if(sub===2) capitals.show({city:1,money:0,glow:1},reducedMotion.matches);});
   subNote=ui.attention(ui.tokens[f].word,ui.relations[f].label);renderHUD();
 }
-let modelPan=0, patternsVisible=false, meaningExample=0, tokenPhase="say";
+let modelPan=0, patternsVisible=false, tokenPhase="say";
 function modelCam(lookX,lookY,dist,dur){
   const generation=++modelPan;
   const cam=V(MX+lookX,lookY+.5,dist),look=V(MX+lookX,lookY,0);
@@ -1311,6 +1312,7 @@ function modelCam(lookX,lookY,dist,dur){
 }
 function fitModelStage(k,dur){
   const compact=camera.aspect<.82;
+  capitals.layout(compact);
   const start=xs[0]-widths[0]/2,promptEnd=xs[4]+widths[4]/2,pw=promptEnd-start;
   if(k===0 && compact){
     // Five word/number pairs read down the page on tall screens.
@@ -1342,13 +1344,16 @@ function setSub(k){
     ? tok.map(piece=>piece.position.clone()) : null;
   clearTasks();
   if((k===3 && sub===2) || (k===4 && sub===3)) dissolveView();
-  sub=k;subNote="";meaningExample=0;busy=false;boost=1;heroScaleOverride=5;
+  sub=k;subNote="";busy=false;boost=1;heroScaleOverride=5;
   tok.forEach((s,i)=>{s.visible=k!==3;s.position.set(xs[i],ROW_Y,0);s.scale.setScalar(1);});
   highlightTok(-1);
   layers.root.visible=k>=4;chart.visible=k===3;arcGroup.visible=k===2;
   stamps.forEach(s=>s.visible=k===1||k===2);
   cells.visible=k===1||k===2;setCells(()=>1);
   heroVis=0;
+  // Behind a dissolve, or coming from another place, the next structure is already standing.
+  chipWorld.show(k,reducedMotion.matches || camBase.x<900 || k===3 || k===4);
+  capitals.show(k===2?{city:1,money:1}:{},reducedMotion.matches || camBase.x<900 || k>2);
   fitModelStage(k,reducedMotion.matches || k===5 ? 0 : column ? .76 : k>=3 ? .65 : 1.2);
   if(k===0){
     tokenPhase="say";
@@ -1391,6 +1396,12 @@ function setSub(k){
 const camBase=V(1.16,.9,.035),lookGoal=V(1.5,.845,0),lookCur=lookGoal.clone(),lookEff=V(0,0,0);
 // Use the die in the middle left sled as the focus for the handoff.
 const GPU_FOCUS=chips[4].getWorldPosition(V(0,0,0));
+// One soft key light rakes across the board, so every part casts a small shadow.
+const gpuLight=new THREE.SpotLight(0xffe6c4,0,2.4,.34,.85,2);
+gpuLight.position.copy(GPU_FOCUS).add(V(.42,.52,-.62));gpuLight.target.position.copy(GPU_FOCUS);
+gpuLight.castShadow=true;gpuLight.shadow.mapSize.set(2048,2048);gpuLight.shadow.camera.near=.4;gpuLight.shadow.camera.far=1.6;
+gpuLight.shadow.bias=-.0004;gpuLight.shadow.normalBias=.0004;gpuLight.shadow.radius=3;
+gpuLight.shadow.autoUpdate=false;gpuLight.visible=false;scene.add(gpuLight,gpuLight.target);
 const GPU_POSE={hero:[339.74,1.52,3.32],cam:[339.25,1.5,2.15],look:GPU_FOCUS.toArray()};
 const sealedAtPhone=[1.46,.975,-.008];
 const POSE=[
@@ -1713,13 +1724,15 @@ const actions=[
     at(inspection,()=>greenMats.forEach(m=>m.emissiveIntensity=3));
     travel({delay:inspection,env:[[313.2,1.7,0],[316,1.6,2.6],[319.5,1.6,2.6],[330,1.7,2.6],GPU_POSE.hero],cam:[[306.5,2.3,-.48],[310.9,1.96,-.16],[313,1.86,.03],[317,1.82,2.55],[326,1.82,2.6],[336,1.68,2.4],GPU_POSE.cam],look:GPU_POSE.look,track:true,dur:2});
     chips.forEach((c,k)=>tween(inspection+1.65+k*.07,.35,p=>{c.material.emissiveIntensity=(k===4?.92:.51)*p;}));
-    // Move from the rack into the diagram once. Returning to the rack
-    // between the diagram and the tokens used to reverse the camera.
-    if(!reducedMotion.matches){
-      travel({delay:inspection+2,env:[[GX+.02,1.3,3.5]],cam:[[GPU_FOCUS.x-.29,1.33,2.92],[GPU_FOCUS.x-.005,GPU_FOCUS.y,GPU_FOCUS.z-.105]],look:GPU_POSE.look,dur:1.41,follow:false});
-      tween(inspection+2.3,.8,p=>{heroVis=1-p;});
-    }
-    at(inspection+3.34,()=>{if(sp) sp.visible=false;showChipLesson(ui,"gpu");stageFit();});
+    // The envelope slips into the rack as the camera closes in on one board.
+    travel({delay:inspection+2,env:[[GX+.02,1.3,3.5]],dur:1.2,follow:false});
+    tween(inspection+2.1,.8,p=>{heroVis=1-p;});
+    at(inspection+2,()=>{
+      gpuShot.from.copy(camBase);gpuShot.aim.copy(lookGoal);gpuShot.blend=reducedMotion.matches?1:0;
+      if(sp) sp.visible=false;
+      showChipLesson(ui,"gpu");stageFit();
+    });
+    if(!reducedMotion.matches) tween(inspection+2,2.1,p=>{gpuShot.blend=p;},ease);
     return inspection+5.75;
   },
   null,
@@ -1733,11 +1746,41 @@ const actions=[
   }
 ];
 
+// Hold the real board in the space between the prompt and the question mark,
+// whatever the window's shape, with a slow drift that lets the metal catch the light.
+const gpuShot={blend:0,from:V(0,0,0),aim:V(0,0,0),work:0};
+function frameGpu(dt){
+  const space=current===3 ? boardSpace() : null;
+  gpuShot.work+=((space?1:0)-gpuShot.work)*(1-Math.exp(-dt*2.2));
+  gpuBoards.tick(amb,gpuShot.work);
+  gpuLight.intensity=3.4*gpuShot.work;
+  if(!space || !space.width) return;
+  const W=window.innerWidth,H=window.innerHeight,world=BOARD.width*BOARD.scale;
+  const size=world/space.width,distance=size*H/(2*Math.tan(camera.fov*Math.PI/360));
+  // Screen right is toward -x here, because the camera faces +z.
+  const x=(space.left+space.width/2-W/2)*size,y=(space.top+space.height/2-H*(.5+VOFF()))*size;
+  const calm=reducedMotion.matches?0:1,yaw=.13+.1*calm*Math.sin(amb*.33),pitch=.1+.035*calm*Math.sin(amb*.27);
+  const aim=tmpV.set(GPU_FOCUS.x+x,GPU_FOCUS.y+y,GPU_FOCUS.z);
+  lookGoal.lerpVectors(gpuShot.aim,aim,gpuShot.blend);
+  camBase.set(aim.x+Math.sin(yaw)*distance,aim.y+Math.sin(pitch)*distance,aim.z-Math.cos(yaw)*distance);
+  camBase.lerpVectors(gpuShot.from,camBase,gpuShot.blend);
+  lookCur.copy(lookGoal);
+}
+// The next lessons happen inside this chip, so go in through its surface.
+function diveIntoChip(){
+  const from=camBase.clone(),aim=lookGoal.clone(),end=GPU_FOCUS.clone().add(V(0,0,-.075));
+  tween(0,.95,p=>{
+    camBase.lerpVectors(from,end,p*p*(3-2*p));
+    lookGoal.lerpVectors(aim,GPU_FOCUS,smooth(0,.7,p));lookCur.copy(lookGoal);
+  });
+  at(.95,()=>{dissolveView(620);lockGoal=lockOn=0;setSub(0);});
+}
+
 function go(i,cut){
   if(i<0||i>HOME) return;
   const leavingIntro=introOn;
   introOn=false;
-  const cinematic=!cut&&i===current+1;
+  const cinematic=!cut&&i===current+1,atBoard=!!boardSpace();
   clearTasks();
   if(leavingIntro && i===0) dissolveView();
   done=false;replayed=false;subNote="";sub=0;busy=true;beat=-1;item=0;fin=0;boost=1.5;
@@ -1758,7 +1801,10 @@ function go(i,cut){
     else followCableAshore(cinematic);
     return;
   }
-  if(i===MODEL){lockGoal=lockOn=0;setSub(0);return;}
+  if(i===MODEL){
+    if(cinematic && atBoard && !reducedMotion.matches){diveIntoChip();return;}
+    lockGoal=lockOn=0;setSub(0);return;
+  }
   if(!cinematic || i===2){
     placeAt(i);
     if(i===HOME) receiveReply("sealed");
@@ -1913,7 +1959,14 @@ function updateRecap(){
   introFx.tick(amb,reducedMotion.matches ? .95 : progress);
   introCam(false);
   if(phase!==fin){fin=phase;renderHUD();}
-  if(phase===2){dissolveView();showGlobe("web");}
+  if(phase===2) showEnding();
+}
+// Finish where the question began: the answer on the phone, 20 seconds later.
+function showEnding(){
+  dissolveView();
+  placeAt(HOME);
+  camBase.set(1.315,1.018,.018);lookGoal.set(1.5,1,-.005);lookCur.copy(lookGoal);
+  receiveReply("read");
 }
 
 /* =====================================================================
@@ -1969,20 +2022,9 @@ function renderHUD(){
     const lesson=ui.subs[sub];
     title=lesson.title;
     body=itemHTML(sub===0 ? lesson[tokenPhase] : subNote||lesson.say,subNote?"note":"");
-    if(sub===1 && !subNote && meaningExample){
-      const [city,money]=ui.capitalExamples;
-      body=`<div class="meanings"><span><svg aria-hidden="true" viewBox="0 0 36 32">
-        <path d="M2 29h32M4 25h28M6 22V13m6 9v-9m6 9v-9m6 9v-9m6 9v-9M2 10h32L18 2Z"/>
-        </svg>${city}</span>`;
-      if(meaningExample===2) body+=`<span><svg aria-hidden="true" viewBox="0 0 36 32">
-        <ellipse cx="11" cy="7" rx="9" ry="4"/><path d="M2 7v16c0 2 4 4 9 4M20 7v5M2 12q2 4 11 4M2 18q2 4 9 4"/>
-        <circle cx="24" cy="20" r="10"/><path d="M27 16c-7-4-9 3-3 4s4 8-3 4m3-11v2m0 10v2"/>
-        </svg>${money}</span>`;
-      body+="</div>";
-    }
     ticks=ui.subs.map((x,i)=>`<i class="${i<=sub?"on":""}" data-sub="${i}" title="${x.name}"></i>`).join("");
   }
-  else if(current===HOME&&replayed){title=ui.finale[0];body=itemHTML(ui.finale[1][fin]);}
+  else if(current===HOME&&replayed){title=fin===2?ui.ending:ui.finale[0];body=itemHTML(ui.finale[1][fin]);}
   else if(b){
     title=b[0];
     if(current===2 && beat===0){
@@ -2088,6 +2130,8 @@ function zoneVis(zn){
   }
   sun.shadow.autoUpdate=zn!=="room";
   deskLight.visible=zn==="room";
+  if(zn==="dc"&&!gpuLight.visible) gpuLight.shadow.needsUpdate=true;
+  gpuLight.visible=zn==="dc";
   sun.castShadow=world.visible && Z.sun>0 || zn==="intro" || zn==="cut";
   ms.visible=zn==="model";
   scene.environment=(zn==="out"||zn==="room"||zn==="sea")&&skyEnv?skyEnv:roomEnv;
@@ -2128,7 +2172,7 @@ function showsNarratedSubject(cue,zone){
     case "loop": return ms.visible && layers.root.visible;
     case "home": return world.visible && (heroVis>.5 || phoneState.delivery==="sealed") && (zone==="dc" || zone==="room" || zone==="out" || zone==="sea");
     case "answer": return zone==="room" && (phoneState.delivery==="unlocked" || phoneState.words.length>0);
-    case "recap": return replayed && (introFx.root.visible || globe.visible);
+    case "recap": return replayed && (introFx.root.visible || fin===2);
   }
 }
 
@@ -2153,20 +2197,17 @@ function step(dt,draw){
     else introFx.tick(amb,opening.progress,opening);
     introCam(false,opening);
   }
-  if(replayed && !globeOn) updateRecap();
+  if(replayed && fin<2) updateRecap();
   tickCaustics(amb);
-  if(ms.visible) modelTick(amb);
+  if(ms.visible){chipWorld.tick(amb,dt);capitals.tick(amb,dt);}
   if(!waiting){
     let nc=clock+dt*Math.min(1,rate*boost);
     if(gates.length&&nc>=gates[0].t){nc=gates[0].t;waiting=true;renderHUD();}
     clock=nc;
   }
   runTasks();
+  frameGpu(dt);
   if(current===2 && beat===0 && !globeOn) focusFiber();
-  if(current===3 && !$("chipLesson").hidden){
-    const answered=!narration.waitingForEnd||narration.playbackTime>=cues[lang].gpuAnswer;
-    $("chipLesson").classList.toggle("answered",answered);
-  }
   if(current===MODEL && sub===0){
     const cue=tokensAt(lang,narration.waitingForEnd?narration.playbackTime:Infinity);
     if(cue.phase!==tokenPhase){tokenPhase=cue.phase;renderHUD();}
@@ -2175,10 +2216,10 @@ function step(dt,draw){
   if(current===MODEL && sub>=3){
     updatePrediction(narration.waitingForEnd?narration.playbackTime:Infinity);
   }
-  if(current===MODEL && sub===1 && !subNote){
+  if(current===MODEL && sub===1){
+    // Each model rises as the guide names it.
     const time=narration.waitingForEnd?narration.playbackTime:Infinity;
-    const example=time>=cues[lang].money?2:time>=cues[lang].city?1:0;
-    if(example!==meaningExample){meaningExample=example;renderHUD();}
+    capitals.show({city:+(time>=cues[lang].city),money:+(time>=cues[lang].money)},reducedMotion.matches);
   }
   cutFx.tick(amb);
   if(!introOn && current===0 && beat<0 && !busy && camera.aspect>=1 && !reducedMotion.matches){
@@ -2221,14 +2262,20 @@ function step(dt,draw){
   lockG.scale.setScalar(Math.max(.0001,lockOn));lockG.rotation.z=(1-lockOn)*1.4;
   lightGoal=hero.position.x>46&&hero.position.x<296?1:0;
   lightOn+=(lightGoal-lightOn)*(1-Math.exp(-dt*5));
-  /* in daylight it is a plain paper envelope; it only glows where the scene is dark */
+  /* the same gold light everywhere: a tinted halo in the open, added light under the sea */
   const onRoute=globeOn&&!webOn&&current===2;
   const hz=zoneOf(hero.position);
   heroDark+=((hz==="out"||hz==="room"?0:1)-heroDark)*(1-Math.exp(-dt*4));
   /* in dark places the paper is only lit enough to be seen; it shines like a light only inside the cables */
   const shine=heroDark*lightOn*(hz==="sea"?.13:.23);
-  heroPaper.color.lerpColors(PAPER_DAY,PAPER_DARK,heroDark);
-  heroPaper.emissiveIntensity=.11+.13*heroDark+.24*shine;heroFlap.color.setHex(onRoute?0x704720:0xda9a41);heroFlap.emissiveIntensity=onRoute?.04:.22+.23*heroDark+.75*shine;heroGlow.material.opacity=.04*heroDark+.46*shine;
+  heroGold+=((hz==="sea"?0:1)-heroGold)*(1-Math.exp(-dt*4));
+  const gold=onRoute?1:heroGold;
+  heroPaper.color.lerpColors(PAPER_DARK,PAPER_DAY,gold);
+  heroPaper.emissive.lerpColors(PAPER_GLOW_DARK,PAPER_GLOW_DAY,gold);
+  heroPaper.emissiveIntensity=.24*heroDark+.24*shine+.52*gold;
+  // Outdoors the ground would cut the halo off in a straight line.
+  heroHalo.material.depthTest=hz!=="out";
+  heroHalo.material.opacity=(.86+.12*Math.sin(amb*3.1))*gold;heroFlap.color.setHex(onRoute?0x704720:0xda9a41);heroFlap.emissiveIntensity=onRoute?.04:.22+.23*heroDark+.75*shine;heroGlow.material.opacity=.04*heroDark+.46*shine;
   const paperScale=(1-.3*shine)*(1-.12*contact);
   heroIn.scale.setScalar(paperScale);
   heroIn.rotation.set(-.72*contact,0,Math.sin(amb*1.3)*.06*(1-contact));
@@ -2265,7 +2312,7 @@ function step(dt,draw){
     camera.lookAt(lookCur);
   }
   // At the last rack, fit the envelope and the highlighted chip side by side.
-  if(current===3 && camera.aspect<.8) {
+  if(current===3 && camera.aspect<.8 && !boardSpace()) {
     const atRack=1-smooth(.08,1.8,camBase.distanceTo(tmpV.fromArray(GPU_POSE.cam)));
     camera.translateZ(.4*atRack*(1-smooth(.43,.8,camera.aspect)));
   }
@@ -2284,7 +2331,7 @@ function step(dt,draw){
   globe.visible=globeOn&&stageOn<.6;
   if(globeOn){
     if(webOn) gAng+=dt*.045;
-    const overview=camera.aspect<1?(webOn?45:26):(webOn?34:22);
+    const overview=camera.aspect<1?(webOn?45:22):(webOn?34:18);
     const gDist=GR+1.2*Math.pow((overview-GR)/1.2,regionZoom),gf=gDist/34;
     routeCurve.getPointAt(routeProgress,flightPoint);
     tmpV.copy(webOn?floridaDirection:flightPoint).normalize().lerp(GDIR,regionZoom).normalize()
@@ -2293,7 +2340,8 @@ function step(dt,draw){
     camera.position.copy(GC).addScaledVector(tmpV,gDist);camera.lookAt(GC);camera.updateMatrixWorld();
     const reveal=smooth(.28,.86,regionZoom);
     routePins.forEach(pin=>pin.scale.setScalar(.42*reveal));
-    routeTube.visible=true;
+    globeRoute.tick(dt,{quiet:webOn,still:reducedMotion.matches});
+    earth.setNight(!webOn);
     if(onRoute){
       // Project the same envelope at a readable size as the trip changes scale.
       hero.position.copy(flightPoint).add(GC);
@@ -2313,7 +2361,11 @@ function step(dt,draw){
       if(camera.aspect<1){
         sp.scale.multiplyScalar(.75);
         sp.position.addScaledVector(gUp,-sp.scale.y*.6-.2);
-      }else sp.position.addScaledVector(gRight,sp.scale.x/2+.3*gf);
+      }else{
+        // The route leaves Florida to the right, so its label sits below it.
+        sp.position.addScaledVector(gRight,sp.scale.x/2+.3*gf);
+        if(sp===globeLabels[0]) sp.position.addScaledVector(gUp,-sp.scale.y*.55);
+      }
       sp.material.opacity=smooth(.85,.98,regionZoom);
       sp.visible=!webOn&&regionZoom>.85&&gTmp.copy(sp.userData.anchor).normalize().dot(tmpV)>.3;
     });
@@ -2347,7 +2399,7 @@ function step(dt,draw){
   // Let the distant skyline brighten in the doorway, while the
   // nearby scanner and racks keep their interior lighting.
   const exitView=lookingOutOfLobby(zn);
-  const haze=exitView?ZONES.out.fog:Z.fog;
+  const haze=exitView?ZONES.out.fog:zn==="model"?chipWorld.fog:Z.fog;
   zoneCur.fog.lerp(zoneCol.set(haze),exitView?1-Math.exp(-dt*12):k);
   for(const key of ["den","sun","hemi","fill","exp"]) zoneCur[key]+=(Z[key]-zoneCur[key])*k;
   // Both directions meet at the same teal and extinction at the waterline.
@@ -2362,11 +2414,10 @@ function step(dt,draw){
   updateWater(amb,camera);
   scene.fog.color.copy(zoneCur.fog);bgColor.copy(zoneCur.fog);scene.fog.density=Math.max(zoneCur.den,zn==="out"?.022*smooth(65,115,camera.position.x)*(1-smooth(155,220,camera.position.x)):0);
   scene.background=zn==="intro"?introBg:bgColor;
-  // Keep the camera moving, but skip the world behind either opaque lesson.
-  const chipCovered=document.body.classList.contains("chip-lesson-open");
-  const covered=chipCovered || (veil.visible && veil.material.opacity===1);
+  // Keep the camera moving, but skip the world behind the opaque lesson.
+  const covered=veil.visible && veil.material.opacity===1;
   if(covered){world.visible=skyGroup.visible=sun.castShadow=false;}
-  bloom.enabled=!covered && (zn==="intro" || zn==="cut" || zn==="dc" || zn==="sea");
+  bloom.enabled=!covered && (zn==="intro" || zn==="cut" || zn==="dc" || zn==="sea" || zn==="model");
   bokeh.enabled=zn==="cut";
   if(bokeh.enabled){bokeh.uniforms.focus.value=camera.position.distanceTo(lookGoal);bokeh.uniforms.aspect.value=camera.aspect;}
   /* cable lights are strong in the dark and quiet in daylight, where a bright glow looks painted on */
@@ -2420,8 +2471,8 @@ function step(dt,draw){
     seaTick(amb,camera);
     updateScans(camera,renderer.domElement.height,zn==="room");
   }
-  // The chip diagram lives entirely in the DOM. Its narration still needs a frame.
-  if(!chipCovered){composer.render();frameReady=true;}
+  if(zn==="out") roadLabels.forEach(keepOnScreen);
+  composer.render();frameReady=true;
   if(revealCable) revealFiber();
   else if(fiberZoom && !globeOn){
     const autoClear=renderer.autoClear;
@@ -2439,7 +2490,7 @@ function step(dt,draw){
 /* Extra detail for the sea floor, data hall and AI (see detail.js). */
 const H={scene:world,model,plant,scatter,M,E,bx,cyl,beam,canvasTex,seaY,bedHeight,seaCurves,seaRepeaterStops,GLOW,ms};
 hallDetail({...H,scene:dataHallFittings,bx:(x0,x1,y0,y1,z0,z1,mat,opts)=>bx(x0,x1,y0,y1,z0,z1,mat,{parent:dataHallFittings,...opts})});
-const seaTick=seaDetail(H),modelTick=modelDetail(H);
+const seaTick=seaDetail(H);
 applyLanguage();
 placeAt(0);
 showIntro();
