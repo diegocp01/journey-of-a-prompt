@@ -709,8 +709,8 @@ let seaLabel,speedLabel;
   [[62,-3.4],[104,1.6],[278,1.8]].forEach(([x,z],i)=>{
     const g=new THREE.Group();g.position.set(x,0,z);world.add(g);
     bx(-.5,.5,0,1.4,-.32,.32,cab,{parent:g});bx(-.56,.56,1.4,1.46,-.38,.38,cab,{parent:g});
-    const key=i===0?"provider":"router";
-    const sp=textSprite(ui.labels[key],.6,{plain:true});sp.position.set(x,2.2,z);world.add(sp);labels.push({sp,key});roadLabels.push(sp);
+    // The cabinet outside the data center needs no name of its own.
+    if(i<2) roadLabels.push(label(i===0?"provider":"router",x,2.2,z,.6));
     if(i===1) tap(g,...stopTap(2));
     dressRoadsideNode(world,x,z);
     routerGroups.push(g);
@@ -885,7 +885,7 @@ const flareT=canvasTex(512,64,(g,w,h)=>{
   const b=g.createLinearGradient(0,0,0,h);b.addColorStop(0,"rgba(0,0,0,1)");b.addColorStop(.5,"rgba(0,0,0,0)");b.addColorStop(1,"rgba(0,0,0,1)");g.globalCompositeOperation="destination-out";g.fillStyle=b;g.fillRect(0,0,w,h);g.globalCompositeOperation="source-over";
 });flareT.redraw();
 const flare=new THREE.Sprite(new THREE.SpriteMaterial({map:flareT.tex,color:0xffd58a,blending:THREE.AdditiveBlending,depthWrite:false,opacity:0}));flare.scale.set(.85,.06,1);hero.add(flare);
-seaLabel=textSprite(ui.labels.sea,.055,{plain:true});seaLabel.position.set(.5,.2,0);seaLabel.visible=false;hero.add(seaLabel);labels.push({sp:seaLabel,key:"sea"});
+seaLabel=textSprite(ui.labels.sea,.055,{plain:true});seaLabel.position.set(0,.2,0);seaLabel.visible=false;hero.add(seaLabel);labels.push({sp:seaLabel,key:"sea"});
 speedLabel=textSprite(ui.labels.speed,.07,{plain:true});speedLabel.position.set(-.52,.2,0);speedLabel.material.opacity=0;speedLabel.visible=false;hero.add(speedLabel);labels.push({sp:speedLabel,key:"speed"});
 const core=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xfff3d6,blending:THREE.AdditiveBlending,depthWrite:false,opacity:0}));core.scale.set(.3,.3,1);hero.add(core);
 const TRAIL=46,trailPos=new Float32Array(TRAIL*3),trailGeo=new THREE.BufferGeometry();
@@ -1139,7 +1139,7 @@ const stageTex=canvasTex(1400,700,g=>{
   }
   /* one tile per letter: its 8 bits, then scrambled */
   const cols=port?6:8,rows=Math.ceil(N/cols),top=pad+bubH+26,cw=(w-pad*2)/cols,chh=Math.min((h-pad-top)/rows,cw*1.25);
-  const bf=Math.floor(Math.min((cw-26)/2.45,(chh-25)/2.95)),gy=top+((h-pad-top)-chh*rows)/2;
+  const bf=Math.floor(Math.min((cw-26)/2.45,(chh-25)/3.2)),gy=top+((h-pad-top)-chh*rows)/2;
   byteLayout={cols,cw,chh,gy,pad};
   g.textAlign="center";
   for(let i=0;i<N;i++){
@@ -1153,8 +1153,10 @@ const stageTex=canvasTex(1400,700,g=>{
     // The changing ciphertext is an illustration. Encrypted bytes are still bits.
     const value=scr ? ((i*137+s.seed*89)^(s.seed+i*29)**2)&255 : s.bytes[i];
     const bits=value.toString(2).padStart(8,"0"),a=bits.slice(0,4),b=bits.slice(4);
-    const yo=bf*.26;
-    if(s.ghost>0&&!scr){g.globalAlpha=s.ghost;g.fillStyle=example?"#181427":"#ffffff";g.font=`800 ${Math.round(bf*.62)}px ${FONT}`;g.fillText(ch===" "?"␣":ch,cx,cy-bf*1.12);g.globalAlpha=1;}
+    const yo=bf*.33;
+    if(s.ghost>0&&!scr){g.globalAlpha=s.ghost;g.fillStyle=example?"#181427":"#ffffff";g.font=`800 ${Math.round(bf*.62)}px ${FONT}`;
+      // The space mark sits below the baseline, so lift it clear of the bits.
+      g.fillText(ch===" "?"␣":ch,cx,cy-bf*(ch===" "?1.42:1.25));g.globalAlpha=1;}
     g.fillStyle=example?"#181427":scr?"#9fe8ff":"#ffd166";g.font=`800 ${bf}px ${MONO}`;
     g.fillText(a,cx,cy-bf*.55+yo);g.fillText(b,cx,cy+bf*.55+yo);
   }
@@ -1240,6 +1242,8 @@ function rebuildWords(){
       if(!r&&!c){
         const sample=(2*v/233280-1).toLocaleString(ui.htmlLang,{minimumFractionDigits:2,maximumFractionDigits:2});
         const label=textSprite(sample,.53,{color:t.color,border:"rgba(255,255,255,.24)"});
+        // The badge reaches below floor level, so the floor must not cut it off.
+        label.material.depthTest=false;label.renderOrder=2;
         label.position.set(xs[ti],.12,0);words.add(label);stamps.push(label);
       }
       cellBase.push({x:xs[ti]+(c-2)*.22,y:1.9-r*.22-.2,delay:ti*.1+r*.05+c*.02});
