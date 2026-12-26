@@ -50,7 +50,12 @@ export function createNarration(status) {
 
   return {
     total: narrationLines.length,
-    get playbackTime() { return phase === "playing" ? audio.currentTime : 0; },
+    // Hold the opening pose until the first audio sample. A finished or
+    // missing clip must leave the last pose visible and navigation usable.
+    get cueTime() {
+      if (phase === "ended" || phase === "error") return Infinity;
+      return phase === "playing" ? audio.currentTime : 0;
+    },
     get waitingForEnd() { return phase !== "ended" && phase !== "error"; },
     get pendingCue() { return phase === "awaiting-picture" ? narrationLines[screen - 1].id : null; },
     setScreen(nextLanguage, nextScreen) {

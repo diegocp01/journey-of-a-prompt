@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from './nature.js';
+import { faceBevel } from './rigid-parts.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const { lerp, smoothstep } = THREE.MathUtils;
@@ -154,7 +155,7 @@ export function createChipWorld(parent, { glow, envMap }) {
           (h > 1 ? towers : blocks).push(item);
         }
     }
-  const unit = new RoundedBoxGeometry(1, 1, 1, 1, 0.035);
+  const unit = faceBevel(1, 1, 1, .035).rotateX(-Math.PI / 2);
   // The etched pattern covers the tops of the blocks, placed by position so no
   // two blocks look alike. Their cut sides stay plain.
   const blockMaterial = metal(0xa3adba, 0.36, 0.82);
@@ -234,7 +235,7 @@ export function createChipWorld(parent, { glow, envMap }) {
     const pin = new THREE.LatheGeometry(
       [[0, -7], [0.2, -7], [0.2, -6.3], [0.13, -5.9], [0.13, 26]].map((p) => new THREE.Vector2(...p)), 28);
     copies(pin, lit(metal(0xa8742c, 0.26, 1), 'float run = fract(-spot.y*.075-time*(.16+.12*seed)+seed*9.); light = 1.9*pow(1.-run,15.)*smoothstep(0.,.05,run);'), pins, sets[0]);
-    copies(new THREE.SphereGeometry(0.42, 28, 14).scale(1, 0.55, 1), metal(0xd4dadd, 0.18, 1), feet, sets[0]);
+    copies(new THREE.SphereGeometry(0.42, 16, 8).scale(1, 0.55, 1), metal(0xd4dadd, 0.18, 1), feet, sets[0]);
   }
   /* 14. meanings are kept as numbers in stacked memory */
   {
@@ -267,7 +268,7 @@ export function createChipWorld(parent, { glow, envMap }) {
       tips.push(V(x, 1.1 + local() * 2.2 + Math.floor(i / 12) * 0.5, z));
     }
     copies(new THREE.CylinderGeometry(0.055, 0.13, 1, 16), metal(0xaeb9d6, 0.22, 1), tips.map((p) => [p.x, p.y / 2, p.z, 1, p.y, 1]), sets[2]);
-    copies(new THREE.SphereGeometry(0.17, 24, 16), lit(metal(0xdfe6ff, 0.2, 0.2), 'light = .9+1.4*pow(.5+.5*sin(time*1.7+seed*40.),4.);'), tips.map((p) => [p.x, p.y, p.z]), sets[2]);
+    copies(new THREE.SphereGeometry(0.17, 14, 8), lit(metal(0xdfe6ff, 0.2, 0.2), 'light = .9+1.4*pow(.5+.5*sin(time*1.7+seed*40.),4.);'), tips.map((p) => [p.x, p.y, p.z]), sets[2]);
     const threads = [];
     for (let i = 0; i < 58; i++) {
       const a = tips[Math.floor(local() * tips.length)],
@@ -296,77 +297,88 @@ export function createChipWorld(parent, { glow, envMap }) {
     );
     sets[2].add(web);
   }
-  /* 16. training: shelves of practice pages, each with its last word missing */
-  // Pages behind the chart stay dark, so its numbers are easy to read.
-  const pages = [],
-    sides = [];
-  let sheet;
+  /* 16. Training. A circular library behind the example probabilities.
+     The shelves frame the chart, with a darker bay behind the numbers. */
   {
-    const page = (kind) => (g, w, h) => {
-      g.fillStyle = kind === 'map' ? '#f2e6cd' : '#30291d';
-      g.fillRect(0, 0, w, h);
-      if (kind === 'map') {
-        const r = rng(8);
-        for (let i = 0; i < 2600; i++) {
-          g.fillStyle = `rgba(116,88,52,${r() * 0.09})`;
-          g.fillRect(r() * w, r() * h, 2, 2);
-        }
+    const local = rng(33), radius = 17, span = 2.56;
+    const ledges = [], volumes = [], colors = [], uprights = [];
+    const palette = [0x1e5958,0x79322a,0x9c542c,0x604139,0x937039,0x35445b,0x49604e,0x223946];
+    // One grayscale cloth map. The colored binding varies per instance.
+    const binding = painted(96, 384, (g,w,h) => {
+      const fold = g.createLinearGradient(0,0,w,0);
+      for (const [t, stop] of [[0,'#525252'],[.09,'#b0b0b0'],[.29,'#f8f8f8'],[.75,'#ddd'],[1,'#414141']])
+        fold.addColorStop(t,stop);
+      g.fillStyle=fold;
+      g.fillRect(0,0,w,h);
+      for(let i=0;i<1200;i++){
+        g.fillStyle=local()>.5?'#fff2':'#0002';
+        g.fillRect(local()*w,local()*h,1,2);
       }
-      const r = rng(4);
-      for (let y = 40, line = 0; y < h - 40; y += 27, line++) {
-        let x = 30;
-        while (x < w - 60) {
-          const word = Math.min(22 + r() * 52, w - 30 - x);
-          const blank = line % 4 === 2 && x + word > w - 90;
-          g.fillStyle = blank ? (kind === 'map' ? '#ffb326' : '#ffb938') : kind === 'map' ? '#51463a' : '#0b0906';
-          g.fillRect(x, y, blank ? w - 30 - x : word, blank ? 15 : 9);
-          if (blank) break;
-          x += word + 11;
-        }
-      }
-    };
-    const paper = new THREE.MeshStandardMaterial({
-      map: painted(320, 416, page('map')), emissive: 0xffffff, emissiveMap: painted(320, 416, page('glow')),
-      emissiveIntensity: 1.1, roughness: 0.8, envMapIntensity: 0.2, side: THREE.DoubleSide,
+      g.fillStyle='#17161599'; g.fillRect(2,74,w-4,91);
+      // Gold tooling. Short rules stand in for titles at this distance.
+      g.fillStyle='#ffc779';
+      for(const y of [12,25,73,163,332,359])g.fillRect(0,y,w,4);
+      for(const [y,len] of [[97,61],[111,44],[128,52],[308,24]])g.fillRect((w-len)/2,y,len,5);
+      g.translate(w/2,223);g.rotate(Math.PI/4);g.fillRect(-9,-9,18,18);
     });
-    // Curl each sheet slightly, so the light rolls across it.
-    const leaf = new THREE.PlaneGeometry(1.16, 1.5, 10, 12),
-      p = leaf.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, 0.11 * Math.sin(p.getX(i) * 2.2 + 0.7) + 0.05 * (p.getY(i) + 0.75) ** 2);
-    leaf.computeVertexNormals();
-    const ledges = [],
-      items = [],
-      local = rng(33);
-    for (let tier = 0; tier < 6; tier++) {
-      const radius = 15.5 + tier * 0.9,
-        y = 0.45 + tier * 1.78,
-        n = 25;
-      for (let i = 0; i < n; i++) {
-        const a = (i / (n - 1) - 0.5) * 2.5 + (local() - 0.5) * 0.02;
-        items.push([Math.sin(a) * radius, y + 0.8, 6 - Math.cos(a) * radius, 1, 1, 1, -a, (local() - 0.5) * 0.05, -0.13]);
-        pages.push(local());
-        sides.push(smoothstep(Math.abs(Math.sin(a) * radius), 5.6, 9.5));
-      }
-      const ledge = new THREE.TorusGeometry(radius + 0.02, 0.075, 10, 120, 2.7).rotateX(Math.PI / 2).rotateY(Math.PI / 2 + 1.35);
-      ledges.push(ledge.scale(1, 1.3, 1).translate(0, y - 0.02, 6));
-    }
-    sheet = copies(leaf, paper, items, sets[3]);
-    const wood = metal(0x6b4426, 0.42, 0.25);
-    const shelf = new THREE.Mesh(mergeGeometries(ledges), wood);
-    shelf.receiveShadow = true;
-    sets[3].add(shelf);
-    const uprights = [];
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 8 - 0.5) * 2.64;
-      uprights.push([Math.sin(a) * 20.6, 5.6, 6 - Math.cos(a) * 20.6, 0.3, 11.2, 0.3, -a]);
-    }
-    copies(new RoundedBoxGeometry(1, 1, 1, 2, 0.06), wood, uprights, sets[3]);
-    pages.forEach((_, i) => sheet.setColorAt(i, tint.setScalar(0.4)));
-    // The pages glow through their texture, so tint that light per sheet as well.
-    paper.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb*vColor.rgb;');
+    const cloth = metal(0xffffff, .68, .08, {map:binding});
+    cloth.onBeforeCompile = shader => {
+      shader.uniforms.time = time;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float time; varying float wash;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vec3 shelf = instanceMatrix[3].xyz;
+          float height = position.y+.5;
+          float edge = smoothstep(3.6, 9.4, abs(shelf.x));
+          float wave = .5 + .5*cos(time*1.75 + shelf.x*.7 + shelf.y*2.);
+          wash = (.09+.91*edge) * (.4 + .9*height + .34*pow(wave,6.));`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float wash;')
+        .replace('#include <map_fragment>', `
+          vec3 cover = texture2D(map, vMapUv).rgb;
+          float foil = smoothstep(.08,.55,cover.r-cover.b);
+          diffuseColor.rgb = mix(cover * vColor.rgb, cover * .64, foil) * wash;`)
+        .replace('#include <color_fragment>', '')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vec3(.31,.19,.088);');
     };
+    for (let tier = 0; tier <= 6; tier++) {
+      const y = .4 + tier*1.72;
+      // A solid lip and a shallow undercut catch a narrow brass highlight.
+      const profile = [[.48,.085],[-.54,.085],[-.63,.057],[-.63,-.04],[-.57,-.071],[.44,-.071]];
+      if (!tier) profile.push([-.54,-.071],[-.54,-y-.02]);
+      const rail = new THREE.LatheGeometry(profile.map(([d,h]) => new THREE.Vector2(radius+d,y+h)), 80, Math.PI-span/2, span);
+      ledges.push(rail.translate(0,0,6));
+      if (tier === 6) break;
+      for (let bay = 0; bay < 14; bay++) {
+        const start = -span / 2 + bay*span/14;
+        const end = start + span/14 - .005;
+        for (let a = start+.006; a < end;) {
+          const w = .145 + .238 * local(), h = .97 + .52*local();
+          const d = .62 + .28*local(), r = radius + .09*local();
+          if (a + w/r > end) break;
+          const theta = a + .5*w/r;
+          volumes.push([Math.sin(theta)*r, y+.083+h*.5, 6-Math.cos(theta)*r,
+            w, h, d, -theta, .032*(local()-.5)]);
+          colors.push(palette[Math.floor(local()*palette.length)]);
+          a += (w+.012)/r;
+        }
+      }
+    }
+    const books = copies(faceBevel(1,1,1,.066), cloth, volumes, sets[3]);
+    books.name = 'Training library';
+    colors.forEach((hex,i) => books.setColorAt(i, tint.setHex(hex)));
+    const wood = metal(0x643e22, .54, .21, {side:THREE.DoubleSide});
+    const shelf = new THREE.Mesh(mergeGeometries(ledges), wood);
+    ledges.forEach(g=>g.dispose());
+    sets[3].add(shelf);
+    for(let i=0;i<=14;i++){
+      const a = -span/2 + i*span/14;
+      uprights.push([Math.sin(a)*radius,5.45,6-Math.cos(a)*radius,.125,10.7,1.16,-a]);
+    }
+    copies(new THREE.BoxGeometry(1,1,1), wood, uprights, sets[3]);
+    const backing = new THREE.CylinderGeometry(radius+.54,radius+.54,10.6,80,1,true,Math.PI-span/2,span);
+    const wall = new THREE.Mesh(backing, new THREE.MeshBasicMaterial({color:0x120d0a, side:THREE.BackSide}));
+    wall.position.set(0,5.54,6);sets[3].add(wall);
   }
   /* 17. the layers: one frame after another, with the light passing through all of them */
   {
@@ -475,14 +487,6 @@ export function createChipWorld(parent, { glow, envMap }) {
       rim.color.copy(lane.value);
       raised.forEach((r, i) => (raised[i] = Math.abs(Number(i === current) - r) < 0.002 ? Number(i === current) : lerp(r, Number(i === current), k)));
       place();
-      if (sets[3].visible) {
-        // Practice: pages light up a few at a time.
-        pages.forEach((id, i) => {
-          const beat = (t * 0.16 + id * 5) % 1;
-          sheet.setColorAt(i, tint.setScalar((sides[i] * 0.9 + 0.1) * (0.42 + 1.05 * Math.max(0, Math.sin(beat * Math.PI)) ** 8)));
-        });
-        sheet.instanceColor.needsUpdate = true;
-      }
     },
   };
 }

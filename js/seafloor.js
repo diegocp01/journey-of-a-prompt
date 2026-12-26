@@ -1,36 +1,26 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createBenthicOctopuses } from './deep-sea-octopus.js';
+import { cableDistance, cableOffset, seaY, shoreX } from './cable-profile.mjs';
 import { createOceanFish } from './ocean-fish.js';
+import { grassClump } from './nature.js';
 import { createBenthicSkates } from './benthic-skate.js';
 
 const TAU = Math.PI * 2;
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const smooth = THREE.MathUtils.smoothstep;
-const slope = x => -14 * Math.sin((Math.PI * (x - 130)) / 120) ** .7;
-const shelfEnd = slope(136);
-// The dry beach, surf and first length of cable share a sloping profile.
-// The original deep-water curve has a vertical tangent at its endpoint.
-export function seaY(x) {
-  if (x <= 130) return -.08*smooth(x,122,130) - .28*(Math.max(0,x-127)/3)**2;
-  if (x < 136) return -.36 + (shelfEnd + .36)*(x-130)/6;
-  return x >= 250 ? 0 : slope(x);
-}
-
-function cableDistance(x, z) {
-  const side = x < 130 ? 1.05 * smooth(x,120,130) : 7 * (0.15 + 0.85 * Math.sin((Math.PI * (x - 130)) / 120));
-  return Math.min(Math.abs(z), Math.abs(Math.abs(z) - side));
-}
-
 export function bedHeight(x, z) {
   // Low sediment shoulders flank the three surveyed cable routes. Keep a
   // continuous contact strip for the armour, including on the coastal slopes.
   const clear = smooth(cableDistance(x, z), 0.58, 2.6);
-  if (x < 130) {
-    const edge = smooth(x,116,120);
-    const bank = .25 + .15*Math.sin(z*.68+x*.78) + .08*Math.sin(z*1.81-x*.52);
-    const dune = clear * bank * edge * (1-smooth(x,124,130));
-    return seaY(x) - .019 + dune + .026*edge*(1-smooth(x,125,130));
+  const bankX = shoreX(x);
+  if (bankX < 130) {
+    const edge = smooth(bankX, 116, 120);
+    const bank = .31 + .15 * Math.sin(z*.68+x*.78) + .08 * Math.sin(z*1.81-x*.52);
+    const dune = clear * bank * smooth(bankX, 123, 124.8) * (1-smooth(bankX,125,129));
+    const tide = .032 * (Math.sin(z*1.62 + x*.4) + .7 * Math.sin(z*2.14 - x*.71));
+    return seaY(x) - .019 + dune + tide * clear * smooth(bankX,125,127) * (1-smooth(bankX,128,130))
+      + (.026*edge - .037*(1-edge)) * (1-smooth(bankX,125,130));
   }
   const shore = smooth(Math.min(x - 130, 250 - x), 0, 9);
   const folds =
@@ -45,23 +35,35 @@ function sediment(scene) {
   geometry.rotateX(-Math.PI / 2);
   const pos = geometry.attributes.position,
     uv = geometry.attributes.uv,
-    colors = [];
+    colors = [], offsets = [];
   for (let i = 0; i < pos.count; i++) {
     // Reuse the sediment mesh and its textures all the way up the beach.
     const column = pos.getX(i)+60;
-    const x = column < 20 ? 116 + column*.9 : 134 + (column-20)*1.16;
+    const fromEdge = Math.min(column, 120 - column);
+    const distance = fromEdge < 20 ? fromEdge * .9 : 18 + (fromEdge - 20) * 1.4;
+    const x = column < 60 ? 116 + distance : 264 - distance;
+    const bankX = shoreX(x);
+    offsets.push(cableOffset(x));
     const t = pos.getZ(i) * 2;
     // Use most of the triangles within reach of the dive camera.
     const z = Math.sign(t) * (Math.abs(t) * 22 + 328 * Math.abs(t) ** 5);
     pos.setXYZ(i, x, bedHeight(x, z), z);
     uv.setXY(i, (x + 0.07 * Math.sin(0.4 * z)) / 2.15, z / 2.15);
     const patch = 0.86 + 0.08 * Math.sin(x * 0.42 + z * 0.33) + 0.06 * Math.sin(z * 0.91 - x * 0.15);
-    const dry = 1-smooth(x - .35*Math.sin(z*1.75),126.3,129.2);
+    const dry = 1-smooth(bankX - .35*Math.sin(z*1.75),126.3,129.2);
     const trench = .47 + .53 * smooth(cableDistance(x, z), .1, .72);
-    const value = patch * trench;
+    // Fade the cuts into the surrounding sand where the vault and the
+    // hut meet the beach. Other sections get only the center cable.
+    const west = x < 190;
+    const footprint = (cx, cz, rx, rz) => Math.hypot(
+      Math.max(0, Math.abs(x - cx) - rx), Math.max(0, Math.abs(z - cz) - rz));
+    const ao = .27 + .73*smooth(Math.min(footprint(west ? 121 : 262, -5.5, 2.31, 2.7),
+      footprint(west ? 120 : 262, 0, .75, 1.24)), 0, .85);
+    const value = patch * trench * ao;
     colors.push(value*(1+1.04*dry), value*(1+.58*dry), value*(1+.21*dry));
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('offset', new THREE.Float32BufferAttribute(offsets, 1));
   geometry.computeVertexNormals();
   const load = (filename, color) => {
     const tex = new THREE.TextureLoader().load(new URL('../assets/ocean/' + filename, import.meta.url).href);
@@ -82,26 +84,34 @@ function sediment(scene) {
   // Fine silt retains little of the source sand’s ochre at this depth.
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 bedPoint;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nbedPoint=position.xz;');
+      .replace('#include <common>', '#include <common>\nattribute float offset; varying vec3 bedPoint;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nbedPoint=vec3(position.xz,offset);');
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <common>',
-      '#include <common>\nvarying vec2 bedPoint;',
+      '#include <common>\nvarying vec3 bedPoint;',
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
       float silt=dot(diffuseColor.rgb,vec3(.30,.59,.11));
-      diffuseColor.rgb=mix(vec3(silt*.83,silt*1.06,silt*1.08),diffuseColor.rgb,.32);
-      // The three cables rest on the sediment. A narrow, continuous
-      // contact shadow follows their centerlines without a shadow atlas.
-      float side=bedPoint.x<130. ? 1.05*smoothstep(120.,130.,bedPoint.x) : 7.*(.15+.85*sin(3.14159265*(bedPoint.x-130.)/120.));
-      float dist=min(abs(bedPoint.y),abs(abs(bedPoint.y)-side));
+      float across=min(bedPoint.x,380.-bedPoint.x);
+      float land=1.-smoothstep(127.,135.,across);
+      float swash=across+.19*sin(1.6*bedPoint.y)+.22*sin(bedPoint.y*.7)+.07*sin(bedPoint.y*4.4);
+      float wet=smoothstep(125.2,128.5,swash)*(1.-smoothstep(128.,131.,swash));
+      diffuseColor.rgb=mix(vec3(silt*.83,silt*1.06,silt*1.08),diffuseColor.rgb,.32+.58*land);
+      diffuseColor.rgb*=1.-.47*wet;
+      // The shadow and the channel in the sand follow the same offsets as
+      // the ducts. It stays in contact right up to the two landing vaults.
+      float dist=abs(bedPoint.y);
+      if(bedPoint.x>=120. && bedPoint.x<=262.) dist=min(dist,abs(dist-bedPoint.z));
       diffuseColor.rgb*=.18+.82*smoothstep(.08,.33,dist);
       float flow=bedPoint.x*17.+bedPoint.y*5.2+2.35*sin(bedPoint.y*.85+bedPoint.x*.22)+1.7*sin(bedPoint.x*.72-bedPoint.y*.94);
       float drift=.5+.5*sin(bedPoint.x*.48+bedPoint.y*.91+sin(bedPoint.x*.19));
       float ripple=sin(flow)*.64+sin(2.*flow-.55)*.23;
-      diffuseColor.rgb*=1.+(.025+.16*drift)*ripple*(1.-smoothstep(.8,2.6,fwidth(flow)));`,
+      diffuseColor.rgb*=1.+(.025+.16*drift)*ripple*(1.-smoothstep(.8,2.6,fwidth(flow)))*(1.-.88*land);`,
+    ).replace(
+      '#include <roughnessmap_fragment>',
+      '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.54,wet);',
     );
   };
   const mesh = new THREE.Mesh(geometry, material);
@@ -280,8 +290,8 @@ export function eelgrassTuft() {
 }
 
 function sponge() {
-  const n = 26,
-    rows = 18,
+  const n = 20,
+    rows = 11,
     pos = [],
     uv = [],
     idx = [];
@@ -497,6 +507,51 @@ function coralFan(random) {
 // clipped geometry would otherwise pay for its vertex shaders twice.
 export const SUBMERGED_LAYER = 1;
 
+// Both shores share one clump and one stone. Only the near bank is active.
+export function beachPlants(coast, random, instances) {
+  const tuft = grassClump(random);
+  const grass = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.82, side:THREE.DoubleSide});
+  const boulder = layeredRock(random, 1);
+  const peaStone = tinted(new THREE.IcosahedronGeometry(.87).translate(0, .56, 0), 0xccc5b3);
+  const granite = new THREE.MeshStandardMaterial({vertexColors:true, color:0xa28b79, roughness:.88});
+  const banks = [];
+  for (const west of [true, false]) {
+    const group = new THREE.Group();
+    group.name = 'Dune grass and tidal rocks';
+    coast.add(group);
+    banks.push(group);
+    const plants = [], stones = [];
+    const project = x => west ? x : 380 - x;
+    for (let i = 0; i < 42; i++) {
+      const center = 123.98 + 2.87*random(), z = (i%2 ? 1 : -1)*(2.3+random()*11);
+      const radius = .3 + random()*.84;
+      for (let k = 0; k < 13; k++) {
+        const x = project(center + (random()-.5)*radius);
+        const pz = z + (random()-.5)*radius*1.8;
+        const scale = (.16 + .8*random()) * (1-smooth(center,125.7,127)*.74);
+        plants.push({x, z:pz, y:bedHeight(x,pz)-.035, ry:random()*TAU, s:scale});
+      }
+    }
+    for (let i = 0; i < 28; i++) {
+      const center = 124.4 + random()*4.8, z = (i%2 ? 1 : -1)*(2.25+random()*9);
+      const size = .08 + random()**2*.68;
+      for (let k = 0; k < 6; k++) {
+        const x = project(center + (random()-.5)*1.2);
+        const pz = z + (random()-.5)*1.28;
+        const r = k ? size * (.12 + random()*.47) : size;
+        stones.push({x, z:pz, y:bedHeight(x,pz)-.32*r, ry:random()*TAU, sx:r, sy:r*.61, sz:r*.8});
+      }
+    }
+    instances(group,tuft,grass,plants,{cast:true});
+    instances(group,boulder,granite,stones.filter(p=>p.sx>.21),{cast:true});
+    instances(group,peaStone,granite,stones.filter(p=>p.sx<=.21));
+  }
+  return x => {
+    banks[0].visible = x < 154;
+    banks[1].visible = x > 222;
+  };
+}
+
 export function createOceanHabitat(scene, random, instances, glow) {
   const bed = sediment(scene);
   const root = new THREE.Group();
@@ -585,7 +640,15 @@ export function createOceanHabitat(scene, random, instances, glow) {
       if (batch.length) instances(bands[i].group, geometry, material, batch);
     });
   }
-  rocks.forEach((batch, i) => batchInstances(layeredRock(random, i), rockMat, batch));
+  // Retain cleaved faces on the large outcrops. The scattered pebbles
+  // are only pixels across and can all share a simpler silhouette.
+  const pebbles = [];
+  rocks.forEach((batch, i) => {
+    batchInstances(layeredRock(random, i), rockMat, batch.filter(p => p.s > .275));
+    pebbles.push(...batch.filter(p => p.s <= .275));
+  });
+  const pebble = tinted(new THREE.IcosahedronGeometry(.85).translate(0, .42, 0), 0x919c99);
+  batchInstances(pebble, stoneMat, pebbles);
   const skin = spongeSkin();
   batchInstances(
     sponge(),
@@ -685,10 +748,10 @@ export function createOceanHabitat(scene, random, instances, glow) {
   for (const group of [bed, root, fishRoot]) group.traverse(object => object.layers.set(SUBMERGED_LAYER));
   return (t, camera) => {
     const cameraX = camera.position.x;
-    bed.visible = cameraX > 90 && cameraX < 295;
+    bed.visible = cameraX > 90 && cameraX < 274;
     // From the beach only the sediment and shallow grass are discernible
     // through the surface. Enable deep detail before reaching the surf.
-    root.visible = fishRoot.visible = cameraX > 124 && cameraX < 270;
+    root.visible = fishRoot.visible = cameraX > 124 && cameraX < 257;
     if (fishRoot.visible) {
       for (const band of bands) band.group.visible = Math.abs(band.x - cameraX) < 47;
       swim(t, camera);

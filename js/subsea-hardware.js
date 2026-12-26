@@ -17,9 +17,13 @@ export function armouredCableMaterial() {
       const groove = (0.5 - 0.5 * Math.cos(angle)) ** 3;
       const breakUp = Math.sin(tau * (3 * u + 2 * v)) * 0.5 + Math.cos(tau * (u - 4 * v)) * 0.5;
       const wear = (1 - groove) * (0.58 + 0.4 * breakUp);
-      const tint = 75 + 32 * wear - 24 * groove,
+      const grain = 4.5 * Math.sin(183 * x + 219 * y + 7 * breakUp);
+      const tint = 69 + 33 * wear - 26 * groove + grain,
         k = (y * n + x) * 4;
-      pigment.set([95 + tint * 1.4, tint * .43, tint * .4, 255], k);
+      // The thin orange identification yarn winds with the armour.
+      const yarn = v - u / 15;
+      const inlay = Math.abs(yarn - .51) < .007 && u > .24 && u < .95 ? 1 - groove : 0;
+      pigment.set([92 + tint * 1.43 + 16 * inlay, tint * .44 + 87 * inlay, tint * .4, 255], k);
       // The broad, rounded wire crown slopes into a much narrower tarred seam.
       const slope = 0.79 * Math.sin(angle) * (0.52 + 0.48 * (0.5 - 0.5 * Math.cos(angle)));
       const length = Math.hypot(1, slope, slope * 0.29);
@@ -98,7 +102,7 @@ export function subseaRepeaters(parent, curves, stops) {
   function turn(profile, color) {
     const g = new THREE.LatheGeometry(
       profile.map(([y, r]) => new THREE.Vector2(r, y)),
-      40,
+      28,
     );
     const uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setY(i, (g.attributes.position.getY(i) + 1.42) / 2.84);
@@ -213,6 +217,7 @@ export function subseaRepeaters(parent, curves, stops) {
   );
   hull.computeBoundingSphere();
   parent.add(hull);
+  return hull;
 }
 
 // The irregular oxide bloom is broad enough to read on the nearest casting.
@@ -274,7 +279,7 @@ export function shoreEndProtection(parent, curves) {
       [0.166, 0.215],
       [0.157, 0.215],
     ].map(([r, y]) => new THREE.Vector2(r, y)),
-    28,
+    20,
   );
   const flange = new THREE.BoxGeometry(0.075, 0.19, 0.052);
   const bolt = new THREE.CylinderGeometry(0.023, 0.023, 0.013, 6);
@@ -294,7 +299,7 @@ export function shoreEndProtection(parent, curves) {
     return (lo + hi) * 0.5;
   }
   for (const c of curves)
-    for (const start of [130.2, 246.5]) {
+    for (const start of [130.2, 245.55]) {
       const origin = progressAtX(c, start),
         len = c.getLength();
       for (let k = 0; k < 12; k++) {

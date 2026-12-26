@@ -141,7 +141,7 @@ export function createProviderStreet(scene, { pbr }) {
   };
   const box = (x, y, z, w, h, d, mat, ry) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z, ry);
   // Worked stone, metal and paint never have a perfectly sharp edge.
-  const soft = (x, y, z, w, h, d, mat, r = 0.02) => add(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), mat, x, y, z);
+  const soft = (x, y, z, w, h, d, mat, r = 0.02) => add(new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), mat, x, y, z);
   const cyl = (x, y, z, r0, r1, h, mat, n = 28) => add(new THREE.CylinderGeometry(r0, r1, h, n), mat, x, y, z);
   const pipe = (points, r, mat, n = 40) =>
     add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), n, r, 12), mat, 0, 0, 0);

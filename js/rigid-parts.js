@@ -1,6 +1,24 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+// A shallow bevel toward +Z is enough on flush-mounted parts. The middle
+// ring supports the side normals and the front ring rolls into the flat face.
+// Twenty triangles keep the highlight even across thousands of instances.
+export function faceBevel(w, h, depth, radius) {
+  const geometry = new THREE.BoxGeometry(w, h, depth, 1, 1, 2);
+  const {position, normal} = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    if (position.getZ(i) === 0) {
+      position.setZ(i, depth / 2 - radius);
+    } else if (position.getZ(i) > 0) {
+      const x = position.getX(i), y = position.getY(i);
+      position.setXYZ(i, x - Math.sign(x)*radius, y - Math.sign(y)*radius, depth / 2);
+      normal.setXYZ(i, 0, 0, 1);
+    }
+  }
+  return geometry;
+}
+
 // Stationary fittings can share a draw call while retaining their actual silhouettes.
 export function rigidParts(parent) {
   const batches = new Map(),

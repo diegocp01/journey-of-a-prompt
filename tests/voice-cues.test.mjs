@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises";
 import test from "node:test";
 import { narrationLines } from "../js/narration-lines.mjs";
 import { appCopy } from "../js/copy.js";
-import { cues, fiberAt, introAt, predictionAt, recapAt, tokensAt } from "../js/voice-cues.mjs";
+import { cues, fiberAt, introAt, predictionAt, recapAt, tokensAt, routeAt, shoreAt, replyAt } from "../js/voice-cues.mjs";
 
 test("each of the 21 screens has a distinct local recording in both languages", async () => {
   assert.equal(narrationLines.length, 21);
@@ -82,6 +82,7 @@ for (const [lang, water, inside, armor, glass, signal, city, money, france] of [
     assert.equal(at(0).phase, "shore");
     assert.equal(at(0).beach, 0);
     assert.equal(at(0).dive, 0);
+    assert.equal(at(water - 1.1).dive, 0);
     assert.equal(at(water).beach, 1);
     assert.ok(at(water).dive > .3 && at(water).dive < .65);
     assert.equal(at(water).zoom, 0);
@@ -188,5 +189,31 @@ for (const [lang, context, layers, math, comma, reuse, last] of [
     assert.equal(end.count, reply.length);
     assert.equal(end.feedback, 0);
     assert.deepEqual(at("loop", Infinity), end);
+  });
+}
+
+for (const [lang, icon, florida, ny, shore, unlock, numbers, answer] of [
+  ["en", 1.2, 8.6, 11.3, 3.6, 1.1, 2.7, 4.6],
+  ["es", 1.8, 9.9, 13.3, 4.5, 1.2, 3.4, 5.0],
+]) {
+  test(lang + " draws attention to the location named by the narrator", () => {
+    assert.ok(icon < cues[lang].router && cues[lang].router < cues[lang].cellular);
+    assert.equal(routeAt(lang, 5), null);
+    assert.equal(routeAt(lang, florida).pin, 0);
+    assert.equal(routeAt(lang, ny).pin, 1);
+    assert.equal(routeAt(lang, Infinity), null);
+    assert.equal(shoreAt(lang, 0), 0);
+    assert.ok(shoreAt(lang, 2) < .12);
+    assert.ok(shoreAt(lang, shore) > .25 && shoreAt(lang, shore) < .4);
+    assert.equal(shoreAt(lang, Infinity), 1);
+  });
+
+  test(lang + " connects the open lock to the first byte before revealing the full reply", () => {
+    assert.equal(replyAt(lang, 0), "sealed");
+    assert.equal(replyAt(lang, unlock), "unlocked");
+    assert.equal(replyAt(lang, numbers), "bytes");
+    assert.equal(replyAt(lang, answer), "read");
+    assert.equal(replyAt(lang, Infinity), "read");
+    assert.equal(new TextEncoder().encode(appCopy[lang].answer[0])[0], 0b01010000);
   });
 }

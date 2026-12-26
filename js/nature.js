@@ -21,6 +21,35 @@ export function rng(seed) {
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
 
+// A folded, wind-combed clump. Merge the blades once and instance it
+// on the coastal dunes and in the data center's planted beds.
+export function grassClump(random) {
+  const vertices = [], colors = [];
+  function tip(x, y, z, color) {
+    vertices.push(x, y, z);
+    colors.push(...color);
+  }
+  for (let i = 0; i < 38; i++) {
+    const a = 2 * Math.PI * random(), dx = Math.cos(a), dz = Math.sin(a);
+    const spread = .09 + random() * .36, h = .15 + (.7 - spread) * random();
+    const width = .01 + random() * .019, ox = dx * .09, oz = dz * .09;
+    const low = [ .048, .045, .012 ], high = [ .47, .39, .12 ];
+    const green = i % 4 ? [.13, .18, .033] : [.38, .31, .073];
+    const a0 = [ox - dz*width, -.05, oz + dx*width];
+    const a1 = [ox + dz*width, -.05, oz - dx*width];
+    const b0 = [ox + dx*spread*.37 - dz*width, h*.72, oz + dz*spread*.35 + dx*width];
+    const b1 = [b0[0] + 1.5*dz*width, h*.72, b0[2] - 1.5*dx*width];
+    tip(...a0, low); tip(...a1, low); tip(...b0, green);
+    tip(...a1, low); tip(...b1, green); tip(...b0, green);
+    tip(...b0, green); tip(...b1, green); tip(ox + dx*spread + h*.19, h, oz + dz*spread, high);
+  }
+  const tuft = new THREE.BufferGeometry();
+  tuft.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  tuft.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  tuft.computeVertexNormals();
+  return tuft;
+}
+
 const wind = {value: 0};
 
 /* foliage bends with the wind, more toward the ends of its branches */
@@ -244,8 +273,9 @@ export function landGround(scene, patches) {
     const pos=geo.attributes.position,uv=geo.attributes.uv,colors=[];
     for(let i=0;i<pos.count;i++){
       const x=pos.getX(i)+cx,z=pos.getZ(i);
-      // Tuck the grass below the sand at the near landing.
-      if(x>118 && x<=130) pos.setY(i,-.025*(x-118)**2);
+      // Tuck the grass below the sand at both landings.
+      const bank = Math.min(x - 118, 262 - x);
+      if (bank > 0) pos.setY(i, -.025 * bank ** 2);
       const wet=.5+.22*Math.sin(x*.105+Math.sin(z*.076)*1.9)+.22*Math.sin(z*.112+x*.072)+.06*Math.cos(x*.26-z*.19);
       base.setRGB(.76+wet*.21,.81+wet*.26,.65+wet*.19);
       colors.push(base.r,base.g,base.b);

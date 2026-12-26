@@ -238,14 +238,21 @@ export function createCapitalModels(parent, { envMap, font }) {
     };
     const gold = { roughness: 0.24, metalness: 1, envMap, envMapIntensity: 0.95, emissive: 0x7a4300, emissiveIntensity: 0.22 };
     const facing = new THREE.MeshStandardMaterial({ ...gold, map: painted(512, 512, face(false)), bumpMap: painted(512, 512, face(true), false), bumpScale: 5 });
-    const edge = new THREE.MeshStandardMaterial({ ...gold, color: 0xe0a845 });
-    // The rim is really milled: 90 ridges around each coin.
-    const outline = [];
-    for (let i = 0; i < 360; i++) {
-      const a = (i / 360) * Math.PI * 2, q = 0.332 - (i % 4 < 2 ? 0 : 0.0045);
-      outline.push(new THREE.Vector2(Math.cos(a) * q, Math.sin(a) * q));
-    }
-    const rim = new THREE.ExtrudeGeometry(new THREE.Shape(outline), { depth: 0.05, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1 }).translate(0, 0, -0.025).rotateX(-Math.PI / 2);
+    // Turn the bevel in profile. The 90 fine grooves are smaller than
+    // a pixel on most stacks, so filter them in a mipmapped strip.
+    const milling = painted(720, 16, (g, w, h) => {
+      for (let i = 0; i < w; i += 8) {
+        for (const [offset, width, color] of [[0, 3, '#ffe299'], [3, 3, '#e5ab48'], [6, 2, '#986329']]) {
+          g.fillStyle = color;
+          g.fillRect(i + offset, 0, width, h);
+        }
+      }
+    });
+    const edge = new THREE.MeshStandardMaterial({ ...gold, map: milling });
+    const rim = new THREE.LatheGeometry([
+      new THREE.Vector2(.331, -.031), new THREE.Vector2(.338, -.025),
+      new THREE.Vector2(.338, .025), new THREE.Vector2(.331, .031),
+    ], 48);
     const disc = new THREE.CircleGeometry(0.331, 64).rotateX(-Math.PI / 2).translate(0, 0.0315, 0);
     const r = rng(88), coins = [];
     const pile = (x, z, n) => { for (let i = 0; i < n; i++) coins.push(at(x + (r() - 0.5) * 0.03, 0.012 + i * 0.0635, z + (r() - 0.5) * 0.03, 1, 1, 1, r() * 6)); };

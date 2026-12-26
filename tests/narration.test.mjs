@@ -6,7 +6,10 @@ test("only the drawn screen speaks, even when navigating between draw and paint"
   const starts = [];
   const frames = [];
   let paused = true;
+  let audio;
   class AudioStub extends EventTarget {
+    constructor() { super(); audio = this; }
+    currentTime = 0;
     pause() { paused = true; }
     async play() { paused = false; starts.push(this.src); }
   }
@@ -35,11 +38,17 @@ test("only the drawn screen speaks, even when navigating between draw and paint"
   assert.equal(paused, false);
   assert.equal(starts.length, 1);
   assert.match(starts[0], /\/es\/route\.mp3$/);
+  audio.currentTime = 8.2;
+  assert.equal(guide.cueTime, 8.2);
+  audio.ended = true;
+  audio.dispatchEvent(new Event("ended"));
+  assert.equal(guide.cueTime, Infinity);
 
   guide.setScreen("es", 7); // Caption updates on the same screen.
   assert.equal(guide.pendingCue, null);
   guide.setScreen("es", 2);
   assert.equal(paused, true);
   assert.equal(guide.pendingCue, "send");
+  assert.equal(guide.cueTime, 0);
   assert.equal(starts.length, 1);
 });

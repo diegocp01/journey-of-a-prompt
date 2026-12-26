@@ -44,6 +44,27 @@ function control(g,x,y,w,h,r) {
   g.strokeStyle='rgba(110,112,121,.19)'; g.lineWidth=.65;
   g.beginPath(); g.roundRect(x,y,w,h,r); g.stroke();
 }
+function wifiGlyph(g, x, y, scale, color) {
+  g.save(); g.translate(x, y); g.scale(scale, scale);
+  g.strokeStyle=color; g.lineWidth=2.8;
+  for (const r of [3.5,7.8,12]) {
+    g.beginPath(); g.arc(0,0,r,-Math.PI*.73,-Math.PI*.27); g.stroke();
+  }
+  g.restore();
+}
+
+// Magnify the actual status symbol on the glass where the guide points.
+// A thin leader leaves the camera cutout and the text bubble unobstructed.
+function wifiDetail(g) {
+  circle(g,337,38,17,'#0976dd');
+  wifiGlyph(g,337,44.4,1,'white');
+  line(g,[[335,53],[327,74]],'#0976dd',4);
+  g.save(); g.shadowColor='rgba(3,39,95,.30)'; g.shadowBlur=9;
+  circle(g,316,103,49,'white'); g.restore();
+  circle(g,316,103,44,'#0976dd');
+  wifiGlyph(g,316,122,2.94,'white');
+}
+
 function topBar(g, photo) {
   text(g,'8:11',50.5,38.8,17.7,ink,620);
   g.fillStyle=ink; g.beginPath(); g.moveTo(88.6,36.4);g.lineTo(102,31.3);
@@ -55,9 +76,7 @@ function topBar(g, photo) {
   for (let i=0;i<4;i++) {
     const h=7.1+i*2.3; pill(g,298.2+i*6.1,45-h,4.1,h,1.4,i<2?ink:'#b6b7bc');
   }
-  for (const r of [3.5,7.8,12]) {
-    g.strokeStyle=ink; g.lineWidth=2.8;g.beginPath();g.arc(337,44.4,r,-Math.PI*.73,-Math.PI*.27);g.stroke();
-  }
+  wifiGlyph(g,337,44.4,1,ink);
   pill(g,354.5,31,27.9,14.5,5.2,'#cacbd0');pill(g,382.8,35.7,2,5.2,1,'#a9aab1');
   g.save();g.beginPath();g.roundRect(354.5,31,27.9,14.5,5.2);g.clip();
   g.fillStyle='#f2c825';g.fillRect(354.5,31,2,14.5);g.restore();
@@ -133,7 +152,7 @@ function toolsRow(g, y, labels) {
   const width=g.measureText(labels.model).width;
   text(g,labels.effort,67+width+4.3,y+.6,16.5,muted,500);
 }
-function draft(g, ui, press, ripple) {
+function draft(g, ui, press, ripple, showSend) {
   control(g,12.3,463.1,395.2,89.5,22);
   const x=28.5, y=491.2;
   text(g,ui.prompt,x,y,25,ink,600);
@@ -147,6 +166,10 @@ function draft(g, ui, press, ripple) {
   if (ripple>0 && ripple<1) {
     const q=1-(1-ripple)**2;
     g.beginPath();g.arc(send.x,send.y,send.radius+30*q,0,Math.PI*2);g.strokeStyle=`rgba(10,132,255,${.52*(1-q)})`;g.lineWidth=1.7;g.stroke();
+  }
+  if (showSend) {
+    circle(g,send.x,send.y,28,'rgba(10,132,255,.2)');
+    circle(g,send.x,send.y,21,'white');
   }
   g.save();g.translate(send.x,send.y);
   const contact=Math.min(1,Math.max(0,(press-.68)/.32)), scale=1-.10*contact;
@@ -163,20 +186,38 @@ function conversation(g, ui, state) {
   control(g,12,744,396,95,26);text(g,ui.labels.ask,33,772,21,muted);
   toolsRow(g,813,ui.labels);mic(g,380,813);
   pill(g,145,888,130,5,2.5,'#18181a');
+  if (state.showWifi) wifiDetail(g);
   if (state.mode!=='answer') return;
+  if (state.delivery==='bytes') {
+    // Echo the first byte lesson using the reply's actual first letter.
+    // This example sits apart from the finished, non-streamed reply.
+    const first=ui.answer[0][0];
+    const byte=new TextEncoder().encode(first)[0].toString(2).padStart(8,'0');
+    pill(g,26,277,342,76,16,'#172843');
+    g.font='600 31px ui-monospace, Menlo, monospace';
+    g.fillStyle='#ffda77'; g.textAlign='left'; g.fillText(byte,43,315);
+    line(g,[[212,315],[256,315],[245,304]],'#ccdffd',3);
+    line(g,[[256,315],[245,326]],'#ccdffd',3);
+    pill(g,279,287,70,56,11,'#f7faff');
+    text(g,first,314,315,36,'#13223c',680,'center');
+    return;
+  }
   if (state.delivery==='sealed' || state.delivery==='unlocked') {
     const {x,y,width}=phoneLayout.reply;
     const half=width/2, h=width*.36;
     pill(g,x-half,y-h,width,2*h,4,'#f2bb42','#a06d16');
     line(g,[[x-half+2,y-h+2],[x,y+5],[x+half-2,y-h+2]],'#fff0c2',2.6);
     const lockX=x+half-17, lockY=y+h-19;
-    const lift=state.delivery==='unlocked'?7:0;
+    // Keep the open side of the shackle visible at the wide return framing.
+    g.save(); g.translate(lockX,lockY); g.scale(1.45,1.45); g.translate(-lockX,-lockY);
+    const lift=state.delivery==='unlocked'?10:0;
     g.strokeStyle='#f5f1e3'; g.lineWidth=3; g.beginPath();
     g.arc(lockX,lockY-12-lift,7,Math.PI,2*Math.PI);
     g.lineTo(lockX+7,lockY-7); g.stroke();
     line(g,[[lockX-7,lockY-12-lift],[lockX-7,lockY-7-lift]],'#f5f1e3',3);
     pill(g,lockX-11,lockY-8,22,17,3,'#805324','#f5f1e3');
     circle(g,lockX,lockY,2,'#523d23');
+    g.restore();
     return;
   }
   g.font=`500 28px ${FONT}`;
@@ -193,6 +234,6 @@ export function paintPhone(g, w, h, ui, state, photo, press, ripple) {
   g.save();g.scale(w/W,h/H);g.lineJoin=g.lineCap='round';g.textBaseline='middle';
   if (!photo) {g.fillStyle='#fcfcfd';g.fillRect(0,0,W,H);}
   topBar(g,photo);
-  if(state.mode==='draft') draft(g,ui,press,ripple); else conversation(g,ui,state);
+  if(state.mode==='draft') draft(g,ui,press,ripple,state.showSend); else conversation(g,ui,state);
   g.restore();
 }
