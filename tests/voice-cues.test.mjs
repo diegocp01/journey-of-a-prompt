@@ -73,9 +73,9 @@ for (const [lang, mobile, redLines, working, finished] of [
   });
 }
 
-for (const [lang, water, inside, armor, glass, signal, city, money] of [
-  ["en", 4.80, 6.32, 8.10, 9.65, 13.15, 3.80, 5.95],
-  ["es", 5.82, 7.55, 9.22, 10.90, 14.70, 4.92, 7.58],
+for (const [lang, water, inside, armor, glass, signal, city, money, france] of [
+  ["en", 4.80, 6.32, 8.10, 9.65, 13.15, 3.80, 5.95, 7.14],
+  ["es", 5.82, 7.55, 9.22, 10.90, 14.70, 4.92, 7.58, 8.28],
 ]) {
   const at = seconds => fiberAt(lang, seconds);
   test(lang + " follows the cable across the beach and underwater before magnifying it", () => {
@@ -113,6 +113,8 @@ for (const [lang, water, inside, armor, glass, signal, city, money] of [
     assert.doesNotMatch(narrationLines.find(clip => clip.id === "gpu")[lang], /Par[ií]s/);
     assert.ok(Math.abs(cues[lang].city - city) < .15);
     assert.ok(Math.abs(cues[lang].money - money) < .15);
+    // On the next screen the money leaves when the guide says France settles it.
+    assert.ok(Math.abs(cues[lang].settled - france) < .15);
   });
 }
 

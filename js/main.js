@@ -1273,7 +1273,7 @@ function setCells(fn){cellBase.forEach((c,i)=>{const s=fn(c);dummy.position.set(
 function distForWidth(w,minD=9){return Math.max(minD,w/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect)*1.1);}
 function highlightTok(i){tok.forEach((s,k)=>{s.scale.setScalar(k===i?1.14:1);s.userData.body.material.emissiveIntensity=k===i?.55:.2;});}
 function selectFingerprint(i){highlightTok(i);subNote=ui.fpInfo(ui.tokens[i]);renderHUD();}
-function selectAttention(f){
+function selectAttention(f,guided=false){
   focusTok=f;highlightTok(f);
   arcGroup.children.forEach(m=>{m.geometry.dispose();m.material.dispose();});arcGroup.clear();
   ui.relations[f].lines.forEach((ln,i)=>{
@@ -1295,11 +1295,11 @@ function selectAttention(f){
       signal.visible=p<1;curve.getPointAt(p,signal.position);
     },ease);
   });
-  // France settles it: this capital is a city.
-  if(f===3) at(1,()=>{if(sub===2) capitals.show({city:1,money:0,glow:1},reducedMotion.matches);});
+  // Tapping France settles it early: this capital is a city.
+  if(f===3 && !guided) at(1,()=>{capitalSettled=true;});
   subNote=ui.attention(ui.tokens[f].word,ui.relations[f].label);renderHUD();
 }
-let modelPan=0, patternsVisible=false, tokenPhase="say";
+let modelPan=0, patternsVisible=false, capitalSettled=false, tokenPhase="say";
 function modelCam(lookX,lookY,dist,dur){
   const generation=++modelPan;
   const cam=V(MX+lookX,lookY+.5,dist),look=V(MX+lookX,lookY,0);
@@ -1319,6 +1319,8 @@ function fitModelStage(k,dur){
     modelCam(0,3.6,distForWidth(5.65,8.8),dur);
     return;
   }
+  // The two models on screen 14 need headroom below the caption.
+  if(k===1 && !compact){modelCam(0,2.75,distForWidth(pw+3,12.4),dur);return;}
   if(k<=1){modelCam(0,1.55,distForWidth(pw+(compact?.5:3),10),dur);return;}
   if(k===2){modelCam(0,3.2,distForWidth(pw+(compact?.55:3),13.5),dur);return;}
   if(k===3){modelCam(0,3.26,distForWidth(compact?9.2:10.5,10.55),dur);return;}
@@ -1353,6 +1355,7 @@ function setSub(k){
   heroVis=0;
   // Behind a dissolve, or coming from another place, the next structure is already standing.
   chipWorld.show(k,reducedMotion.matches || camBase.x<900 || k===3 || k===4);
+  capitalSettled=false;
   capitals.show(k===2?{city:1,money:1}:{},reducedMotion.matches || camBase.x<900 || k>2);
   fitModelStage(k,reducedMotion.matches || k===5 ? 0 : column ? .76 : k>=3 ? .65 : 1.2);
   if(k===0){
@@ -1377,7 +1380,7 @@ function setSub(k){
     tween(column ? .76 : .05,.85,p=>{setCells(c=>clamp01(p*2.4-c.delay*2));patternsVisible=p>.35;});
     highlightTok(1);
   }
-  if(k===2){at(.12,()=>{if(!subNote) selectAttention(3);});}
+  if(k===2){at(.12,()=>{if(!subNote) selectAttention(3,true);});}
   if(k===3){
     chartBars.forEach(({b,len,p},i)=>{
       b.scale.x=.001;p.visible=false;
@@ -2220,6 +2223,12 @@ function step(dt,draw){
     // Each model rises as the guide names it.
     const time=narration.waitingForEnd?narration.playbackTime:Infinity;
     capitals.show({city:+(time>=cues[lang].city),money:+(time>=cues[lang].money)},reducedMotion.matches);
+  }
+  if(current===MODEL && sub===2){
+    // Both meanings stay up until the guide says what France tells us.
+    const time=narration.waitingForEnd?narration.playbackTime:Infinity;
+    const settled=capitalSettled || time>=cues[lang].settled;
+    capitals.show(settled?{city:1,glow:1}:{city:1,money:1},reducedMotion.matches);
   }
   cutFx.tick(amb);
   if(!introOn && current===0 && beat<0 && !busy && camera.aspect>=1 && !reducedMotion.matches){
