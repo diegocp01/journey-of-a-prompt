@@ -1,7 +1,7 @@
 /* Extra detail for three places: the sea floor, the inside of the data center, and the inside of the AI.
    Each function takes the shared helpers from main.js (h) and returns a function to call every frame, or nothing. */
 import * as THREE from 'three';
-import {createOceanHabitat, eelgrassTuft, SUBMERGED_LAYER} from './seafloor.js';
+import {createOceanHabitat, beachPlants, eelgrassTuft, SUBMERGED_LAYER} from './seafloor.js';
 import {shoreEndProtection, subseaRepeaters} from './subsea-hardware.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -62,14 +62,24 @@ export function seaDetail(h) {
   survey('rock_09', () => close(14, 140, 242, .6, 1.7));
   survey('rock_07', () => close(10, 140, 242, .5, 1.4));
   survey('lambis_shell', () => [...close(4, 131, 146, 1.2, 2.2), ...close(4, 234, 249, 1.2, 2.2)].map(p => ({...p, y: p.y + .1})));
-  subseaRepeaters(coast, seaCurves, seaRepeaterStops);
-  shoreEndProtection(coast, seaCurves);
+  const banks = beachPlants(coast, rng(312), copies);
+  const repeaters = subseaRepeaters(coast, seaCurves, seaRepeaterStops);
+  const protection = new THREE.Group();
+  coast.add(protection);
+  shoreEndProtection(protection, seaCurves);
+  // These parts are below the surface at both landings. Never submit
+  // them to the mirrored camera above the waves.
+  repeaters.layers.set(SUBMERGED_LAYER);
+  protection.traverse(o => o.layers.set(SUBMERGED_LAYER));
   const habitatTick=createOceanHabitat(scene,R,copies,GLOW);
   return (t,camera)=>{
     const x=camera.position.x;
-    coast.visible=x>83 && x<295;
-    seabedProps.visible=x>124;
-    bed.visible=x<181;
+    coast.visible=x>90 && x<275;
+    banks(x);
+    repeaters.visible=x>130 && x<250;
+    protection.visible=x<170 || x>210;
+    seabedProps.visible=x>124 && x<257;
+    bed.visible=x<162;
     sway.value=t;
     habitatTick(t,camera);
   };

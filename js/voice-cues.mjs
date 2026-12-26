@@ -1,9 +1,43 @@
 // Seconds into the shipped recordings. These are speech cues, independent
 // of the example timer in the corner and the speed of a device's renderer.
 export const cues = {
-  en: { city: 3.80, money: 5.95, settled: 7.14, cellular: 5.12, cables: 6.66, building: 4.45, returned: 7.85 },
-  es: { city: 4.92, money: 7.58, settled: 8.28, cellular: 6.60, cables: 8.02, building: 5.55, returned: 9.85 }
+  en: {
+    city: 3.80, money: 5.95, settled: 7.14, tap: 5.34, router: 2.18, cellular: 5.12, cables: 6.66,
+    florida: 7.02, newYork: 9.39, finish: 11.96, gate: 7.15, wifi: 5.02,
+    unlock: .72, bytes: 2.12, letters: 3.68, building: 4.45, returned: 7.85
+  },
+  es: {
+    city: 4.92, money: 7.58, settled: 8.28, tap: 5.90, router: 2.60, cellular: 6.60, cables: 8.02,
+    florida: 7.50, newYork: 10.70, finish: 13.85, gate: 8.95, wifi: 4.72,
+    unlock: .88, bytes: 2.48, letters: 4.04, building: 5.55, returned: 9.85
+  }
 };
+
+// The narrator points out one endpoint at a time. Suppress the repeating
+// travel pulse during those two phrases so it cannot point at the other city.
+export function routeAt(language, seconds) {
+  const { florida, newYork, finish } = cues[language];
+  if (seconds < florida || seconds >= finish) return null;
+  const home = seconds < newYork;
+  const age = home ? (seconds - florida) / (newYork - florida)
+    : (seconds - newYork) / (finish - newYork);
+  return { pin: home ? 0 : 1, age };
+}
+
+export function replyAt(language, seconds) {
+  const { unlock, bytes, letters } = cues[language];
+  if (seconds < unlock) return "sealed";
+  if (seconds < bytes) return "unlocked";
+  return seconds < letters ? "bytes" : "read";
+}
+
+export function shoreAt(language, seconds) {
+  // Spend more of the approach on the submerged slope. At the waterline
+  // the camera is about one quarter of the way along this particular path.
+  const t = Math.max(0, Math.min(1, seconds / cues[language].gate));
+  const u = t ** 1.38;
+  return u * u * (3 - 2 * u);
+}
 
 // Place the Send press, cable crossing, data center and return on the
 // spoken beats. The opening previews the route before the example clock runs.
@@ -55,8 +89,8 @@ export function fiberAt(language, seconds) {
   return {
     phase: seconds < inside ? "shore" : seconds < armor ? "inside" :
       seconds < glass ? "armor" : seconds < infrared ? "glass" : "signal",
-    beach: ramp(0, water),
-    dive: ramp(water-1.45, inside),
+    beach: ramp(0, water) ** 1.6,
+    dive: ramp(water-1.04, inside),
     zoom: ramp(water+.35, inside),
     orbit: ramp(inside+.10, armor+.16),
     peel: ramp(armor-.17, glass+.4),

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { batch } from './static-details.js';
+import { DUCT_SPACING } from './cable-profile.mjs';
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const finish = (color, roughness, metalness = 0) =>
@@ -30,7 +31,7 @@ function part(p, geo, mat, x, y, z) {
   return obj;
 }
 function box(p, x, y, z, w, h, d, mat, r = 0) {
-  const geo = r ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d);
+  const geo = r ? new RoundedBoxGeometry(w, h, d, r < .02 ? 1 : 2, r) : new THREE.BoxGeometry(w, h, d);
   return part(p, geo, mat, x, y, z);
 }
 function rod(p, a, b, r, mat, sides = 8, tip = r) {
@@ -366,9 +367,59 @@ export function dressRoadsideNode(scene, x, z) {
     if (i !== -1) child.userData.blink = i;
   }
 }
-export function dressLandingStation(scene, x, z) {
+// Expose a short section of the beach vault for the cutaway. All three
+// sleeves end here. The highlighted land fiber continues out the other side.
+function beachVault(station, stationX, endX) {
+  const sign = Math.sign(190 - endX);
+  const vault = group(station, endX - stationX, 0, 5.5);
+  const shell = group(vault, 0, 0, 0, sign > 0 ? 0 : Math.PI);
+  box(shell, 0, .025, 0, 1.59, .11, 2.58, foundation);
+  box(shell, -.08, .18, 0, 1.22, .48, 2.34, alloy, .036);
+  box(shell, -.08, .416, 0, 1.29, .044, 2.4, gasket);
+  box(shell, -.08, .442, 0, 1.36, .056, 2.47, zinc, .018);
+  for (const lane of [-1, 0, 1]) {
+    const z = lane * DUCT_SPACING;
+    box(shell, -.09, .473, z, 1.06, .031, .564, alloy, .012);
+    for (let i = 0; i < 8; i++) box(shell, -.44 + i * .10, .493, z, .036, .016, .42, zinc);
+    for (const h of [-1, 1]) {
+      rod(shell, v(-.08 + h * .47, .486, z), v(-.08 + h * .47, .503, z), .029, zinc, 6);
+    }
+    const collar = (a, b, radius, finish, tip) =>
+      rod(shell, v(a,.124,z), v(b,.124,z), radius, finish, 18, tip);
+    collar(.51, .61, .241, gasket);
+    collar(.60, .72, .218, zinc);
+    collar(.72, 1.04, .203, jacket, .158);
+    collar(.755, .818, .204, lane === 0 ? marking : alloy);
+    collar(.923, .953, .184, alloy);
+    if (lane === 0) {
+      collar(-.98, -.65, .076, gasket, .147);
+      collar(-.81, -.74, .135, marking);
+      box(shell, -.08, .504, 0, 1.35, .018, .074, marking);
+    }
+  }
+  // Twin conduit risers run from the chamber into the hut. Leave the
+  // personnel door and the path of the travelling envelope clear.
+  const riserX = stationX === endX ? .73 : .07;
+  for (const k of [-1, 1]) {
+    const dx = riserX + k * .16;
+    const bend = dx + stationX - endX;
+    pipe(vault, [[.21 + k * .14,.21,-1.1],[.21 + k * .14,.21,-1.51],[bend,.18,-2.3],
+      [bend,.23,-2.56],[bend,.57,-2.71],[bend,.66,-2.97]], .079, jacket);
+    rod(vault, v(bend,.66,-2.97), v(bend,.66,-2.76), .12, alloy, 12);
+  }
+}
+
+export function dressLandingStation(scene, x, z, endX) {
   const station = group(scene, x, 0, z);
   station.name = 'Coastal cable landing station';
+  beachVault(station, x, endX);
+  box(station, 0, .073, 0, 4.65, .15, 5.44, foundation);
+  box(station, 0, .187, 0, 4.47, .10, 5.30, alloy);
+  box(station, 0, 2.103, 0, 4.53, .15, 5.34, gasket);
+  for (const side of [-1, 1]) {
+    for (const z of [-2.59, 2.59]) box(station, side*2.192, 1.17, z, .132, 1.94, .132, zinc, .014);
+    for (let k = 0; k < 5; k++) box(station, side*2.25, 1.22, -2 + k, .033, 1.86, .049, alloy);
+  }
   // Folded sheet-metal roof built with a proper edge and raised, standing seams.
   box(station, 0, 2.235, 0, 4.66, 0.115, 5.46, alloy, 0.035);
   for (let i = -4; i <= 4; i++) box(station, i * 0.51, 2.3, 0, 0.043, 0.06, 5.38, zinc);
@@ -376,6 +427,12 @@ export function dressLandingStation(scene, x, z) {
   box(door, 0, 1, 0, 1.18, 2.02, 0.065, gasket);
   box(door, 0, 0.99, 0.038, 1.075, 1.94, 0.051, enamel, 0.018);
   box(door, 0.42, 0.94, 0.082, 0.035, 0.27, 0.054, alloy, 0.009);
+  box(door, 0, .22, .07, 1.05, .16, .019, zinc);
+  box(door, 0, 2.068, .17, 1.52, .07, .51, alloy);
+  box(door, 0, 2.026, .286, 1.31, .018, .073, porcelain);
+  box(door, 0, 1.46, .075, .43, .16, .02, gasket);
+  box(door, 0, 1.477, .088, .31, .024, .008, marking);
+  for (let i = 0; i < 6; i++) box(door, -.11 + i * .043, 1.424, .09, .023, .031, .008, zinc);
   for (const y of [0.37, 1.54]) box(door, -0.488, y, 0.078, 0.07, 0.17, 0.048, zinc);
   box(station, -0.89, 0.07, 2.98, 1.53, 0.14, 0.76, foundation, 0.03);
   louvres(station, 0.94, 1.12, 2.63, 1.02, 0.59, 7);
@@ -408,4 +465,5 @@ export function dressLandingStation(scene, x, z) {
     louvres(at, 0, 1.28, 0.035, 1.01, 0.42, 6);
   }
   batch(station);
+  return station;
 }

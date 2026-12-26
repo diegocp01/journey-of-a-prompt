@@ -45,13 +45,14 @@ function windRipples() {
   return tex;
 }
 
+export const windMap = windRipples();
+
 export function coastalWater(scene, sunDirection) {
-  const normal = windRipples();
-  const geometry = new THREE.PlaneGeometry(124, 700);
+  const geometry = new THREE.PlaneGeometry(128, 700);
   const surface = new Water(geometry, {
     textureWidth: 384,
     textureHeight: 384,
-    waterNormals: normal,
+    waterNormals: windMap,
     sunDirection: sunDirection.clone(),
     sunColor: 0x708897,
     waterColor: 0x115467,
@@ -64,31 +65,33 @@ export function coastalWater(scene, sunDirection) {
   surface.material.fragmentShader = surface.material.fragmentShader.replace(
     'gl_FragColor = vec4( outgoingLight, alpha );',
     `
-    float shoal=smoothstep(.1,5.5,min(worldPosition.x-130.,250.-worldPosition.x));
+    // Look through the shallows on surfacing as well as on the dive.
+    float beach=min(worldPosition.x,380.-worldPosition.x);
+    float shoal=smoothstep(130.,142.,beach);
     float grazing=pow(1.-theta,3.);
-    float opacity=mix(.33,.98,shoal)+.60*grazing*(1.-shoal);
-    // Breakers follow the near beach. Blend a shallow turquoise shelf
-    // into deeper water, leaving the cables visible below the surface.
-    if (worldPosition.x < 162.) {
+    float opacity=mix(.21,.98,shoal)+.31*grazing*(1.-shoal);
+    if (beach < 162.) {
       float along=worldPosition.z;
-      float across=worldPosition.x-128.7+.21*sin(along*1.9+time)+.32*sin(along*.62);
-      float shelf=1.-smoothstep(4.,33.,across);
-      outgoingLight=mix(outgoingLight,vec3(.018,.28,.34),.48*shelf);
-      if (across<4.) {
-        // Use the two slope channels of the wind field for broken foam.
-        vec2 chop=texture2D(normalSampler,worldPosition.xz*vec2(.22,.16)+time*vec2(.04,-.021)).xy-.5;
-        float crest=across*3.8+time*5.6+.56*sin(along*4.5)+1.6*noise.x;
-        float froth=smoothstep(.61,1.22,cos(crest+1.7*chop.x)+noise.y+2.7*chop.y);
-        froth*=1.-smoothstep(.04,4.,across);
-        outgoingLight=mix(outgoingLight,vec3(.92,1.,1.),.54*froth);
-        opacity=mix(opacity,.72,froth);
+      float across=beach-128.45+.27*sin(along*1.42+time*.61)+.36*sin(along*.62);
+      float shelf=1.-smoothstep(1.,31.,across);
+      outgoingLight=mix(outgoingLight,vec3(.013,.31,.34),.59*shelf);
+      if (across<6.) {
+        // White water breaks over the shelf in short, interrupted crests.
+        vec2 chop=texture2D(normalSampler,worldPosition.xz*vec2(.19,.13)+time*vec2(.04,-.021)).xy-.5;
+        float phase=across*3.32+time*4.6+.46*sin(along*4.5)+1.63*noise.x+1.63*chop.x;
+        float lace=cos(phase)+noise.y+2.9*chop.y;
+        float line=1.-smoothstep(.0,.46,abs(across+.48*noise.x+.4*chop.x-.2*sin(time*4.)));
+        float froth=smoothstep(.52,1.12,lace)*(1.-smoothstep(.26,5.6,across));
+        froth=clamp(froth*.79+line*(.72+chop.x),0.,1.);
+        outgoingLight=mix(outgoingLight,vec3(.82,.97,1.),froth);
+        opacity=mix(opacity,.83,froth);
       }
     }
     gl_FragColor=vec4(outgoingLight,opacity*alpha);
   `,
   );
   surface.rotation.x = -Math.PI / 2;
-  surface.position.set(188, -0.15, 0);
+  surface.position.set(190, -0.15, 0);
   scene.add(surface);
   // Looking upward, the wind field breaks the light entering the water.
   const underside = new THREE.Mesh(
@@ -97,7 +100,7 @@ export function coastalWater(scene, sunDirection) {
       color: 0x3d969c,
       roughness: 0.55,
       metalness: 0.03,
-      normalMap: normal,
+      normalMap: windMap,
       normalScale: new THREE.Vector2(0.73, 0.73),
       emissive: 0x235165,
       emissiveIntensity: 0.4,
@@ -111,7 +114,7 @@ export function coastalWater(scene, sunDirection) {
   underside.rotation.copy(surface.rotation);
   underside.position.copy(surface.position);
   scene.add(underside);
-  const underNormal = normal.clone();
+  const underNormal = windMap.clone();
   underNormal.repeat.set(19, 112);
   underside.material.normalMap = underNormal;
   const frustum = new THREE.Frustum();
@@ -124,8 +127,8 @@ export function coastalWater(scene, sunDirection) {
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     let input = clipA, output = clipB, count = 4;
-    input[0].set(126, -0.15, -350); input[1].set(250, -0.15, -350);
-    input[2].set(250, -0.15, 350); input[3].set(126, -0.15, 350);
+    input[0].set(126, -0.15, -350); input[1].set(254, -0.15, -350);
+    input[2].set(254, -0.15, 350); input[3].set(126, -0.15, 350);
     for (const plane of frustum.planes) {
       let n = 0, prev = input[count - 1], dPrev = plane.distanceToPoint(prev);
       for (let i = 0; i < count; i++) {

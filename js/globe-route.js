@@ -11,15 +11,22 @@ const smooth = THREE.MathUtils.smoothstep;
 export function createGlobeRoute(globe, curve, glow) {
   const uniforms = {
     head: { value: 0 },
+    reveal: { value: 0 },
+    width: { value: 1 },
     gold: { value: new THREE.Color(0xffb02e) },
     glint: { value: new THREE.Color(0xfff3cf) },
   };
   const vertexShader = `
+    uniform float width, radius, reveal;
     varying float along, facing;
     void main() {
       facing = abs(dot(normalize(normalMatrix*normal), normalize(-(modelViewMatrix*vec4(position,1.)).xyz)));
       along = uv.x;
-      gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.);
+      // Narrow the tube at street scale, then feather its advancing tip
+      // underneath the envelope. Leave the endpoint markers round at rest.
+      float tip = smoothstep(0., .037, reveal - along + .037 * smoothstep(.963, 1., reveal));
+      vec3 p = position + normal * radius * (width * tip - 1.);
+      gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.);
     }`;
   // The comet is brightest at its head and fades along the thread behind it.
   const comet = `
@@ -33,7 +40,10 @@ export function createGlobeRoute(globe, curve, glow) {
   function tube(radius, sides, fragmentShader, options) {
     const mesh = new THREE.Mesh(
       new THREE.TubeGeometry(curve, SEGMENTS, radius, sides),
-      new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: comet + fragmentShader, ...options }),
+      new THREE.ShaderMaterial({
+        uniforms: { ...uniforms, radius: { value: radius } },
+        vertexShader, fragmentShader: comet + fragmentShader, ...options,
+      }),
     );
     mesh.userData.sides = sides;
     globe.add(mesh);
@@ -43,9 +53,9 @@ export function createGlobeRoute(globe, curve, glow) {
   const halo = tube(0.2, 14, `
     void main() {
       float body = pow(facing, 3.2);
-      gl_FragColor = vec4(gold, body*(.20+.62*comet()));
+      gl_FragColor = vec4(gold, body*(.20+.42*comet()));
       #include <colorspace_fragment>
-    }`, { ...additive, depthTest: false });
+    }`, additive);
   const thread = tube(0.036, 8, `
     void main() {
       vec3 light = mix(gold*1.15, glint*1.7, clamp(comet()*1.2,0.,1.));
@@ -100,6 +110,7 @@ export function createGlobeRoute(globe, curve, glow) {
   let progress = 0;
   function setRoute(next) {
     progress = next;
+    uniforms.reveal.value = next;
     for (const mesh of [halo, thread]) {
       mesh.geometry.setDrawRange(0, Math.floor(SEGMENTS * progress) * mesh.userData.sides * 6);
     }
@@ -120,9 +131,10 @@ export function createGlobeRoute(globe, curve, glow) {
     },
     // While the trip is being drawn, the light rides at its tip. Once it has
     // arrived, new pulses keep leaving home until the viewer moves on.
-    tick(dt, { quiet, still }) {
+    tick(dt, { quiet, still, zoom, endpoint }) {
+      uniforms.width.value = .19 + .81 * zoom;
       const arrived = progress >= 1;
-      since = arrived && !still ? since + dt : 0;
+      since = arrived && !still && !endpoint ? since + dt : 0;
       const beat = since % (TRAVEL + REST);
       const run = arrived && !still ? beat / TRAVEL : 1;
       const at = arrived ? Math.min(1, run) * progress : progress;
@@ -133,10 +145,19 @@ export function createGlobeRoute(globe, curve, glow) {
       thread.material.depthTest = quiet;
       curve.getPointAt(at, bloom.position);
       spark.position.copy(bloom.position);
-      const shown = quiet || progress <= 0 ? 0 : arrived ? lit : 1;
+      // During the pullback the envelope itself is the leading marker.
+      // A world-sized sprite here would cover it at street scale.
+      const shown = arrived && !quiet && !endpoint ? lit : 0;
       bloom.visible = spark.visible = shown > 0.01;
-      bloom.material.opacity = 0.62 * shown;
+      bloom.material.opacity = 0.4 * shown;
       spark.material.opacity = shown;
+      if (endpoint && !quiet && arrived && !still) {
+        const { pin, age } = endpoint;
+        // Two ripples, one on the dot and one on the place name.
+        rings[1 - pin].visible = false;
+        openRing(rings[pin], (age * 2) % 1, 1.13);
+        return;
+      }
       openRing(rings[0], quiet || !arrived || still ? 0 : beat / 0.9, 0.95);
       openRing(rings[1], quiet || !arrived || still ? 0 : (beat - TRAVEL * 0.94) / 1.0, 1.45);
     },

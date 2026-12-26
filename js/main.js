@@ -15,7 +15,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {coastalWater} from './coastal-water.js';
 import {appCopy} from './copy.js';
 import {createNarration} from './narration.js';
-import { cues, introAt, recapAt, fiberAt, tokensAt, predictionAt } from './voice-cues.mjs';
+import { cues, introAt, recapAt, fiberAt, tokensAt, predictionAt, routeAt, shoreAt, replyAt } from './voice-cues.mjs';
 import {createHand,HP} from './hand.js';
 import {addPhoneHardware} from './handset.js';
 import {createPhotoGrip} from './phone-grip.js';
@@ -37,7 +37,8 @@ import {cableCorridor} from './right-of-way.js';
 import {buildTowerHardware, dressTowerCabinet, dressRoadsideNode, dressLandingStation} from './field-equipment.js';
 import {createHomeDetails,inCottageParcel} from './home.js';
 
-import {seaY,bedHeight,SUBMERGED_LAYER} from './seafloor.js';
+import {bedHeight,SUBMERGED_LAYER} from './seafloor.js';
+import {seaY,cableRoute,CABLE_RADIUS as seaCableRadius} from './cable-profile.mjs';
 import {armouredCableMaterial} from './subsea-hardware.js';
 import {boardSpace, showChipLesson, hideChipLesson, updateTokenLesson, layoutTokenControls} from './chip-lesson.js';
 import {BOARD} from './gpu-board.js';
@@ -63,7 +64,7 @@ const MODEL=4,HOME=5;
 const inspection=7.1;
 const BEATS=[[0,6.2],[0],[0,6.2],[0,inspection],null,[0]];
 /* Story times are relative to the start of the stop, including the cable cutaway. */
-const READY=[[2,10.9],[8.6],[2.4,9.65],[3.1,inspection+3.6],null,[3]];
+const READY=[[2,10.9],[8.6],[2.4,9.65],[3.1,inspection+3.6],null,[4.3]];
 // Caption changes share the action timeline. Do not stop a moving camera
 // while waiting for a reading-time estimate based on the translated text.
 const ITEMS=[[[3.25,6],[9.35,10.9]],[[4.35,8.6]],[[],[9.3,12.4]],[[3.65],[inspection+2.4,inspection+5.55]],null,[[5.9]]];
@@ -90,7 +91,7 @@ function gate(delay,fn,label){gates.push({t:clock+delay-.001,fn,label});gates.so
 function release(){if(!waiting) return;waiting=false;const g=gates.shift();if(g.fn) g.fn();renderHUD();}
 function at(delay,fn){tasks.push({start:clock+delay,dur:0,fn});}
 function tween(delay,dur,fn,easing){tasks.push({start:clock+delay,dur,fn,easing});}
-function clearTasks(){clearFiberZoom();landingPose=null;writingDesk?.routerSignal.setActivity(0,0);mapFade.getAnimations().forEach(a=>a.cancel());cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];gates=[];waiting=false;stepping=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;openAt=Infinity;setLegend(false);}
+function clearTasks(){clearFiberZoom();shoreShot=null;landingPose=null;writingDesk?.routerSignal.setActivity(0,0);mapFade.getAnimations().forEach(a=>a.cancel());cellularView=false;hideChipLesson();tasks.forEach(t=>t.dead=true);tasks=[];temps.forEach(o=>o.parent&&o.parent.remove(o));temps=[];gates=[];waiting=false;stepping=false;if(typeof speedLabel!=="undefined"&&speedLabel){speedLabel.visible=false;speedLabel.material.opacity=0;}stageGoal=0;waveOn=0;openAt=Infinity;setLegend(false);}
 /* Key for the glass fiber and false-color signal. */
 let legendPhase="";
 function setLegend(on){
@@ -101,7 +102,9 @@ function setLegend(on){
 // ride. Track by arc length so the envelope stays on the sloping armor.
 function followIntoWater(view){
   const {beach,dive,zoom}=view;
-  const distance=1.4+10*beach+23*dive;
+  // The wet sand starts about eight units past the ducts. Keep the
+  // first move on land and reserve the steep descent for the water cue.
+  const distance=1.4+7*beach+15.5*dive;
   const point=cablePoint;
   cableSurfaceAt(distance/messageCableLength,point);
   hero.position.copy(point);
@@ -133,7 +136,7 @@ function followIntoWater(view){
   lookCur.copy(lookGoal);
 }
 function focusFiber(){
-  const t=narration.waitingForEnd?narration.playbackTime:Infinity;
+  const t=narration.cueTime;
   const view=fiberAt(lang,t);
   const onShore=view.phase==="shore";
   if(onShore){
@@ -238,12 +241,33 @@ const introBg=(()=>{
 /* real-world assets (all CC0 from polyhaven.com, loaded at runtime; everything has a built-in fallback) */
 const PH="https://dl.polyhaven.org/file/ph-assets";
 const texLoader=new THREE.TextureLoader();
+// Share one decoded source and GPU allocation per surface. UV repeats belong
+// to each material, so clone the texture view rather than loading a new image.
+const surfaces=new Map();
 function pbr(mat,id,o={}){
   const base=`${PH}/Textures/jpg/1k/${id}/${id}_`;
-  const prep=t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if(o.repeat) t.repeat.set(o.repeat[0],o.repeat[1]);};
-  texLoader.load(base+"diff_1k.jpg",t=>{t.colorSpace=THREE.SRGBColorSpace;prep(t);mat.map=t;mat.color.set(o.tint??0xffffff);mat.needsUpdate=true;});
-  texLoader.load(base+"nor_gl_1k.jpg",t=>{prep(t);mat.normalMap=t;mat.needsUpdate=true;});
-  if(o.rough) texLoader.load(base+"rough_1k.jpg",t=>{prep(t);mat.roughnessMap=t;mat.roughness=1;mat.needsUpdate=true;});
+  function bind(slot,kind){
+    const url=base+kind+"_1k.jpg";
+    if(!surfaces.has(url)){
+      surfaces.set(url,texLoader.loadAsync(url).catch(()=>null));
+    }
+    surfaces.get(url).then(source=>{
+      if(!source) return; // Keep the solid fallback when offline.
+      const t=source.clone();
+      t.wrapS=t.wrapT=THREE.RepeatWrapping;
+      t.anisotropy=8;
+      if(o.repeat) t.repeat.set(...o.repeat);
+      if(slot==="map"){
+        t.colorSpace=THREE.SRGBColorSpace;
+        mat.color.set(o.tint??0xffffff);
+      }else if(slot==="roughnessMap") mat.roughness=1;
+      mat[slot]=t;
+      mat.needsUpdate=true;
+    });
+  }
+  bind("map","diff");
+  bind("normalMap","nor_gl");
+  if(o.rough) bind("roughnessMap","rough");
   return mat;
 }
 /* a model's shape file sits in the folder of its largest size; most go up to 8k, these stop at 4k */
@@ -295,6 +319,7 @@ function resize(){
   if(deskLight){deskLight.shadow.needsUpdate=true;sun.shadow.needsUpdate=true;}
   camera.aspect=w/h;camera.fov=camera.aspect<1?60:45;camera.setViewOffset(w,h,0,-Math.round(h*VOFF()),w,h);camera.updateProjectionMatrix();
   writingDesk?.frame(camera.aspect);
+  if(writingDesk) layoutLabels();
 }
 window.addEventListener("resize",resize);resize();
 
@@ -392,7 +417,8 @@ const GLOW=glowTex();
 const introFx=createIntro(scene,GLOW,ui);
 let introOn=true, introPhase="phone";
 /* the sea-floor cable cut open to show its layers (see cable-cutaway.js) */
-const cutFx=createCableCutaway(scene,GLOW,texture=>renderer.initTexture(texture));
+const seaCableMat=armouredCableMaterial();
+const cutFx=createCableCutaway(scene,GLOW,texture=>renderer.initTexture(texture),seaCableMat);
 let dayK=1;
 const tappables=[],placed={};
 function tap(obj,can,fn){obj.traverse(o=>{if(o.isMesh){o.userData.can=can;o.userData.tap=fn;tappables.push(o);}});}
@@ -422,6 +448,7 @@ skyGroup.renderOrder=1;
 
 const hemi=new THREE.HemisphereLight(0xcfe3ff,0x7d8a66,1);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff3df,3);
+const INTRO_SUN=V(-.5,1,.38).normalize();
 const SUN_DIR=V(1,.32,-.25).normalize(),CUT_SUN=V(.45,1,.35).normalize(),CAMPUS_SUN=V(-.57,.8,-.83).normalize();
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.04;
 sun.shadow.camera.near=1;sun.shadow.camera.far=320;
@@ -450,7 +477,7 @@ function zoneOf(p){
   if(p.x>1900) return "space";
   if(p.x>900) return "model";
   if(p.x>300.3&&p.x<400&&Math.abs(p.z)<25&&p.y<5) return "dc";
-  if(p.y<-.15&&p.x>130&&p.x<250) return "sea";
+  if(p.y<-.15&&p.x>126&&p.x<254) return "sea";
   if(Math.abs(p.x)<2.05&&Math.abs(p.z)<2.05&&p.y<2.6) return "room";
   return "out";
 }
@@ -477,7 +504,9 @@ const inlandFiberPoints=[[43,.1,-7],[55,.1,-3.2],[70,.1,-1.6],[80,.1,-3.6],[90,.
     spots.push({x,z,s,rot:forestRand()*6.28});
   }
   // Florida grows palms and spreading oaks; New York keeps its firs.
-  const north=spots.filter(p=>p.x>200),south=spots.filter(p=>p.x<200).map(p=>{
+  // Clip the beach and service court after placement, so removing one
+  // interfering tree never regenerates the forest around the home.
+  const north=spots.filter(p=>p.x>258 && (p.x>296 || Math.abs(p.z)>20)),south=spots.filter(p=>p.x<200).map(p=>{
     // Oaks reach far sideways, so they stand back from the road and the tower.
     const wide=p.x<104 && Math.abs(p.z)>17 && Math.hypot(p.x-42,p.z+8)>17 && !onProviderStreet(p.x,p.z,5) && p.rot<2.7;
     return {...p,kind:wide?"oak":"palm",s:wide ? .82+.26*p.s : .74+.3*p.s};
@@ -488,7 +517,7 @@ const inlandFiberPoints=[[43,.1,-7],[55,.1,-3.2],[70,.1,-1.6],[80,.1,-3.6],[90,.
   {
     let seed=99;const R=()=>(seed=(seed*1664525+1013904223)>>>0)/4294967296;
     const serviceRoute=new THREE.CatmullRomCurve3(inlandFiberPoints.map(v3),false,"catmullrom",.4).getSpacedPoints(78);
-    const clear=(x,z)=>!inCottageParcel(x,z)&&!onProviderStreet(x,z)&&!serviceRoute.some(p=>Math.abs(x-p.x)<2 && z>p.z-1.15 && z<p.z+3.1)&&!(x>34.4&&x<49.6&&z>-16.6&&z<-3)&&!(x>260&&x<302&&Math.abs(z)<15.5)&&!(Math.abs(x)<2.5&&Math.abs(z)<2.5)&&!(x>296&&x<404&&Math.abs(z)<31)&&!(x>127&&x<253);
+    const clear=(x,z)=>!inCottageParcel(x,z)&&!onProviderStreet(x,z)&&!serviceRoute.some(p=>Math.abs(x-p.x)<2 && z>p.z-1.15 && z<p.z+3.1)&&!(x>34.4&&x<49.6&&z>-16.6&&z<-3)&&!(x>260&&x<302&&Math.abs(z)<15.5)&&!(Math.abs(x)<2.5&&Math.abs(z)<2.5)&&!(x>296&&x<404&&Math.abs(z)<31)&&!(x>124&&x<258);
     const ring=(n,cx,cz,r0,r1)=>{const out=[];let tries=0;while(out.length<n&&tries++<n*30){const a=R()*6.283,r=r0+(r1-r0)*Math.sqrt(R()),x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;if(clear(x,z)) out.push({x,z,rot:R()*6.28});}return out;};
     const spread=(n,lo,hi)=>[...ring(n*.5,42,-8,1.2,26),...ring(n*.28,14,0,3.5,24),...ring(n*.22,280,2,3,20)].map(q=>({...q,s:lo+R()*(hi-lo)}));
     plant("grass_medium_02",m=>scatter(landscape,m,spread(380,1.5,2.8),{cast:false,maxTris:1800}));
@@ -509,7 +538,7 @@ const inlandFiberPoints=[[43,.1,-7],[55,.1,-3.2],[70,.1,-1.6],[80,.1,-3.6],[90,.
 createCity(landscape,[[-70,112,-150,-58],[-70,112,58,150],[256,440,-160,-64],[256,440,64,160]]);
 
 /* the internet provider's office, on the street behind its cabinet */
-createProviderStreet(landscape,{pbr});
+const providerStreet=createProviderStreet(landscape,{pbr});
 
 /* phone screen */
 let phoneState={mode:"draft",bits:null,words:[]};
@@ -689,7 +718,6 @@ let beacon,towerLabel;
 /* a real cable with light inside: it has a body that takes the daylight, and only glows strongly in the dark */
 const cableMat=new THREE.MeshStandardMaterial({color:0x135768,emissive:0x20bbe4,emissiveIntensity:1.5,roughness:.32,metalness:.26,envMapIntensity:.68});
 const curves=[];
-const seaCableMat=armouredCableMaterial();
 function cable(points,r=.07,mat=cableMat,rad=6){
   const c=new THREE.CatmullRomCurve3(points.map(v3),false,"catmullrom",.4);
   // TubeGeometry samples by arc length. The extra shore control points
@@ -711,20 +739,8 @@ homeMessagePoints[homeMessagePoints.length-1]=[providerX+.48,providerY+.73,provi
 const homeMessagePath=new THREE.CatmullRomCurve3(homeMessagePoints.map(v3),false,"catmullrom",.4);
 cable([[62,.07,-3.4],[64,.08,-2.8],[70,.1,-1.6]],.045);
 
-const seaCableRadius=.15, seaRepeaterStops=[.3,.5,.7];
-const seaCurves=[-7,0,7].map(zk=>{
-  // A short tangent at each beach stops the cutaway cable arching above the sand.
-  const pts=[120,124,127,128.8].map(x=>[x,seaY(x)+.13,zk*.15*smooth(120,130,x)]);
-  // Sample most densely at the waterline where the slope changes quickly.
-  const shelf=[130,131.4,133.5];
-  for(let x=136;x<=250;x+=6) shelf.push(x);
-  for(const x of shelf){
-    const spread=Math.sin(Math.PI*(x-130)/120);
-    pts.push([x,seaY(x)+.13,zk*(.15+.85*spread)]);
-  }
-  pts.push([251,.12,zk*.14],[262,.12,0]);
-  return cable(pts,seaCableRadius,seaCableMat,14);
-});
+const seaRepeaterStops=[.3,.5,.7], landingStations=[];
+const seaCurves=[-1,0,1].map(lane=>cable(cableRoute(lane),seaCableRadius,seaCableMat,14));
 // The exposed verge ends at the paved campus entrance.
 const campusCable=cable([[262,.12,0],[280,.1,0],[300,.08,0],[313.2,.06,0]]);
 cableCorridor(world,campusCable,6);
@@ -744,7 +760,13 @@ let seaLabel,speedLabel;
   });
   model("utility_box_01",m=>{routerGroups.forEach(g=>{g.children.forEach(c=>{c.visible=false;});const c=m.clone();g.add(c);});placed.box=m;});
   const bunkerM=pbr(M(0x767b82,{r:.9}),"concrete_wall_008");
-  [[121,-5.5],[262,-5.5]].forEach(([x,z])=>{bx(x-2.2,x+2.2,0,2.2,z-2.6,z+2.6,bunkerM,{tile:3});dressLandingStation(world,x,z);bx(x-2.21,x+2.21,1.7,1.8,z-2.61,z+2.61,E(0x35d6ff,1.6),{cast:false});});
+  for(const [x,endX] of [[121,120],[262,262]]){
+    const z=-5.5;
+    const station=dressLandingStation(world,x,z,endX);
+    bx(-2.2,2.2,0,2.2,-2.6,2.6,bunkerM,{tile:3,parent:station});
+    bx(-2.21,2.21,1.7,1.8,-2.61,2.61,E(0x35d6ff,1.6),{cast:false,parent:station});
+    landingStations.push(station);
+  }
 }
 /* DNS directory */
 let dnsState={phase:"idle",row:-1};
@@ -780,7 +802,8 @@ const secTex=canvasTex(640,150,(g,w,h)=>{
   g.fillText(ok?L.ok:secState==="checking"?L.checking:"🔒 "+L.guard,w/2,h/2+4);
 });
 const signTex=canvasTex(1024,150,(g,w,h)=>{
-  g.clearRect(0,0,w,h);g.fillStyle="#d4eeff";g.textAlign="center";g.textBaseline="middle";g.font=`900 96px ${FONT}`;
+  g.clearRect(0,0,w,h);g.fillStyle="#e3f3ff";g.textAlign="center";g.textBaseline="middle";g.font=`800 96px ${FONT}`;
+  g.shadowColor="rgba(109,206,255,.53)";g.shadowBlur=7;
   g.fillText(ui.labels.dc.split("").join(" "),w/2,h/2+6,w*.93);
 });
 {
@@ -794,8 +817,8 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
   campusBox(300.4,399.6,5,5.3,-25,25,inw,{cast:false,tile:5});
   campusBox(299.92,300,0,4,-2.16,-2,cyan,{cast:false});campusBox(299.92,300,0,4,2,2.16,cyan,{cast:false});campusBox(299.92,300,4,4.16,-2.16,2.16,cyan,{cast:false});
   campusBox(299.92,300,11.3,11.42,-25,25,cyan,{cast:false});campusBox(299.92,300,8.2,8.26,-25,25,E(0x35d6ff,.9),{cast:false});
-  const sign=new THREE.Mesh(new THREE.PlaneGeometry(5.5,.81),new THREE.MeshBasicMaterial({map:signTex.tex,transparent:true}));
-  sign.rotation.y=-Math.PI/2;sign.position.set(299.9,5.25,0);campus.add(sign);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(5.94,.87),new THREE.MeshBasicMaterial({map:signTex.tex,transparent:true}));
+  sign.rotation.y=-Math.PI/2;sign.position.set(299.694,5.28,0);campus.add(sign);
   const cool=new THREE.InstancedMesh(new THREE.BoxGeometry(4,1.6,4),M(0x565d68,{r:.7,m:.3}),27),d=new THREE.Object3D();let n=0;
   for(let x=312;x<=392;x+=10) for(let z=-14;z<=14;z+=14){d.position.set(x,13.2,z);d.updateMatrix();cool.setMatrixAt(n++,d.matrix);}
   cool.castShadow=true;campus.add(cool);
@@ -807,8 +830,9 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
       if(z<25) campusBox(299.9,300,9.1,10.5,z+.34,z+4.66,glassM,{cast:false});
     }
     campusBox(299.7,300.5,12.4,12.75,-25.5,25.5,capM);
-    /* canopy over the entrance */
-    campusBox(298.4,300,4.3,4.5,-3.2,3.2,capM);campusCylinder(.06,.06,4.3,capM,298.5,2.15,-3.05,8);campusCylinder(.06,.06,4.3,capM,298.5,2.15,3.05,8);
+    /* structural slab and supports under the entry fascia */
+    campusBox(298.4,300,4.3,4.5,-3.2,3.2,capM);
+    campusCylinder(.06,.06,4.3,capM,298.5,2.15,-3.05,8);campusCylinder(.06,.06,4.3,capM,298.5,2.15,3.05,8);
     /* two loading doors with ribbed shutters, guarded by yellow posts */
     const shut=canvasTex(64,64,(g,w,h)=>{g.fillStyle="#5f6774";g.fillRect(0,0,w,h);for(let y=0;y<h;y+=8){g.fillStyle="#7b8492";g.fillRect(0,y,w,3);g.fillStyle="#3d444f";g.fillRect(0,y+6,w,2);}});
     shut.redraw();shut.tex.wrapS=shut.tex.wrapT=THREE.RepeatWrapping;shut.tex.repeat.set(1,6);
@@ -833,11 +857,11 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
     lines.redraw();
     [-9.6,9.6].forEach(z=>{const pl=new THREE.Mesh(new THREE.PlaneGeometry(22,4.6),new THREE.MeshStandardMaterial({map:lines.tex,transparent:true,roughness:.9,depthWrite:false}));pl.rotation.x=-Math.PI/2;pl.position.set(275,.012,z);campus.add(pl);});
   }
-  facilityEntrance(campus);
+  facilityEntrance(campus,flo);
   model("security_camera_01",m=>{[[304.5,-5.95,0],[304.5,5.95,Math.PI]].forEach(([x,z,r])=>{const c=m.clone();c.position.set(x,4.2,z);c.rotation.y=r;dataHallFittings.add(c);});placed.cam=m;});
   const hallBox=(x0,x1,y0,y1,z0,z1,mat,opts)=>bx(x0,x1,y0,y1,z0,z1,mat,{parent:dataHallFittings,...opts});
   /* lobby */
-  hallBox(300.4,318,-.1,.02,-6,6,flo,{cast:false,tile:1.2});hallBox(318,399.6,-.1,.02,-25,25,M(0x141922,{r:.3,m:.4,env:.9}),{cast:false});
+  hallBox(318,399.6,-.1,.02,-25,25,M(0x141922,{r:.3,m:.4,env:.9}),{cast:false});
   hallBox(300.4,318,0,5,-6.2,-6,inw,{cast:false,tile:5});hallBox(300.4,318,0,5,6,6.2,inw,{cast:false,tile:5});
   [[-25,-4.6],[-3,-1.4],[.2,1.8],[3.4,25]].forEach(([a,b])=>hallBox(318,318.3,0,5,a,b,inw,{cast:false,tile:5}));
   const lanes=[-3.8,-.6,2.6];
@@ -865,7 +889,7 @@ const signTex=canvasTex(1024,150,(g,w,h)=>{
   cyl(.9,.9,.06,am,314,.04,0,40,dataHallFittings);
   const hub=new THREE.Mesh(new THREE.TorusGeometry(.9,.03,8,48),E(0xf4a62a,2.6));hub.rotation.x=Math.PI/2;hub.position.set(314,.09,0);dataHallFittings.add(hub);
   /* server hall */
-  tickGate=securityVestibule(dataHallFittings,greenMats[0]);
+  tickGate=securityVestibule(dataHallFittings,greenMats[0],flo);
   serviceAisle(dataHallFittings);
   const side=M(0x27323a,{r:.53,m:.42,env:.75});
   const front=rackFront();
@@ -1422,8 +1446,8 @@ function replyLanding(){
   if(!screen.geometry.boundingBox) screen.geometry.computeBoundingBox();
   const bounds=screen.geometry.boundingBox, size=bounds.getSize(V(0,0,0));
   const target=V(bounds.min.x+size.x*reply.x/width,bounds.max.y-size.y*reply.y/height,0);
-  const approach=screen.localToWorld(target.clone().add(V(.019,.039,.072)));
-  const aboveHand=screen.localToWorld(target.clone().add(V(.095,.105,.070)));
+  const approach=screen.localToWorld(target.clone().add(V(.012,.018,.041)));
+  const aboveHand=screen.localToWorld(target.clone().add(V(.09,.062,.052)));
   const scale=size.x*reply.width/width/.16; // folded paper width
   target.z=.005*scale; // rear face clears the glass until the inline image takes over
   return {contact:screen.localToWorld(target),approach,aboveHand,scale,
@@ -1431,19 +1455,18 @@ function replyLanding(){
 }
 let landingPose=null, landingProgress=0;
 function receiveReply(delivery){
-  landingPose=null;
+  landingPose=null;heroScaleOverride=null;
   heroVis=0;
   phoneState.delivery=delivery;
   if(delivery==="read") phoneState.words=[...ui.answer];
   redrawPhone();
 }
-function landReply(delay,duration,delivery){
-  const landing=replyLanding();
+function landReply(landing,delay,duration){
   tween(delay,duration,p=>{
     landingPose=landing;landingProgress=p;
     hero.position.lerpVectors(landing.approach,landing.contact,p);
   },ease);
-  at(delay+duration,()=>receiveReply(delivery));
+  at(delay+duration,()=>receiveReply("sealed"));
 }
 function homeRoute(){
   const points=[
@@ -1473,6 +1496,7 @@ function cableSurfaceAt(u,point){
 }
 
 // Continue from the final seabed frame along the actual cable geometry on both sides of the landing.
+let shoreShot=null;
 function followCableAshore(fromSeabed){
   const startU=rideCableU(seaRideEnd),waterLength=(1-startU)*messageCableLength;
   const entrance=v3(POSE[3].hero),landLength=entrance.x-campusCable.getPointAt(0).x;
@@ -1482,8 +1506,8 @@ function followCableAshore(fromSeabed){
     placeAt(3,{hero:start.toArray(),cam:cam.toArray(),look:start.toArray()});
   }
   const cameraStart=camBase.clone(),aimStart=lookCur.clone(),aimEnd=v3(POSE[3].look);
-  const offset=V(0,0,0),arrivalOffset=v3(POSE[3].cam).sub(entrance),duration=7;
-  tween(0,duration,p=>{
+  const offset=V(0,0,0),arrivalOffset=v3(POSE[3].cam).sub(entrance);
+  shoreShot=p=>{
     const distance=p*(waterLength+landLength);
     if(distance<=waterLength){
       cableSurfaceAt(startU+distance/messageCableLength,hero.position);
@@ -1498,8 +1522,8 @@ function followCableAshore(fromSeabed){
     camBase.copy(hero.position).add(offset).lerp(cameraStart,1-blend);
     lookGoal.copy(hero.position);lookGoal.y+=.24;
     lookGoal.lerp(aimEnd,smooth(274,298,hero.position.x)).lerp(aimStart,1-blend);
-  },p=>p*p*(3-2*p));
-  at(duration,()=>{busy=false;renderHUD();});
+    if(p===1){shoreShot=null;busy=false;renderHUD();}
+  };
 }
 
 function followCableHome(point){
@@ -1586,10 +1610,12 @@ function returnOverWifi(){
     hop.getPointAt(p,hero.position);
     waveOn=smooth(0,.1,p)*(1-smooth(.6,1,p));
     heroVis=smooth(.12,.38,p);
-    heroS=THREE.MathUtils.lerp(.19,.42,p);
+    // A close lens already magnifies the paper. Keep it inside the frame
+    // and arrive at the size of the inline envelope, including on phones.
+    heroS=heroScaleOverride=THREE.MathUtils.lerp(.19,landing.scale*1.25,p);
   },ease);
   travel({cam:[POSE[HOME].cam],look:POSE[HOME].look,dur:2.55,follow:false});
-  landReply(1.85,.7,"sealed");
+  landReply(landing,1.85,.7);
   at(2.55,()=>{busy=false;renderHUD();});
 }
 function placeAt(i,P=POSE[i]){
@@ -1740,11 +1766,10 @@ const actions=[
   },
   null,
   ()=>{ /* the envelope is unlocked on the phone and the whole answer lands at once */
-    receiveReply("unlocked");
+    receiveReply("sealed");
     if(!reducedMotion.matches){
       travel({cam:[[1.315,1.018,.018]],look:[1.5,1,-.005],dur:2.85,follow:false});
     }
-    at(2.9,()=>{receiveReply("read");setTimer(20);});
     return 6.1;
   }
 ];
@@ -1821,8 +1846,9 @@ function go(i,cut){
     }
     placeAt(-1,GPU_POSE);
     lockGoal=lockOn=1;
-    rideHome(5.4);
-    at(5.4,returnOverWifi);
+    const arrival=cues[lang].wifi;
+    rideHome(arrival);
+    at(arrival,returnOverWifi);
   }
 }
 // For the overseas example, descend to the departure coastline in Florida.
@@ -1957,7 +1983,7 @@ function replay(){
   introCam(true);showTimer(20);renderHUD();
 }
 function updateRecap(){
-  const time=narration.waitingForEnd?narration.playbackTime:Infinity;
+  const time=narration.cueTime;
   const {progress,phase}=recapAt(lang,time);
   introFx.tick(amb,reducedMotion.matches ? .95 : progress);
   introCam(false);
@@ -1990,6 +2016,7 @@ function showProgress(screen){
 function renderHUD(){
   $("caption").classList.toggle("intro",introOn);
   document.body.classList.toggle("desk-view",!introOn&&(current===0||current===HOME)&&beat<0);
+  document.body.classList.toggle("model-view",current===MODEL);
   wifiLabel.visible=!introOn&&current===1&&beat<0&&!cellularView;
   towerLabel.visible=!cellularView;
   // The fast return camera passes directly through the roadside labels.
@@ -2059,6 +2086,12 @@ function renderHUD(){
   wasEn=!mb.disabled;
   stageFit();
 }
+function layoutLabels(){
+  // The speed would run off the left edge in a narrow viewport.
+  if(camera.aspect<1.25) speedLabel.position.set(0,.32,0);
+  else speedLabel.position.set(-.52,.2,0);
+  if(wifiLabel.userData.rest) wifiLabel.scale.copy(wifiLabel.userData.rest).multiplyScalar(camera.aspect<1 ? 1.42 : 1);
+}
 function applyLanguage(){
   ui=appCopy[lang];
   document.documentElement.lang=ui.htmlLang;document.title=ui.documentTitle;
@@ -2071,6 +2104,8 @@ function applyLanguage(){
   paintSpeed();
   legendPhase="";
   labels.forEach(l=>l.sp.userData.set(ui.labels[l.key]));
+  wifiLabel.userData.rest=wifiLabel.scale.clone();
+  layoutLabels();
   introFx.setLanguage(ui);redrawPhone();dnsTex.redraw();secTex.redraw();signTex.redraw();
   rebuildWords();
 }
@@ -2133,8 +2168,16 @@ function zoneVis(zn){
   }
   sun.shadow.autoUpdate=zn!=="room";
   deskLight.visible=zn==="room";
-  if(zn==="dc"&&!gpuLight.visible) gpuLight.shadow.needsUpdate=true;
-  gpuLight.visible=zn==="dc";
+  // Solid rack sleds stay visible down the aisle. Only render individual
+  // components when close, including on the reverse journey and in warm-up.
+  const boardsInView=zn==="dc" && c.distanceToSquared(GPU_FOCUS)<16*16;
+  // The lamp and every component under it stay fixed. Keep the shadow
+  // from the rack warm-up even when revisiting the lesson.
+  if(boardsInView && !gpuLight.shadow.map) gpuLight.shadow.needsUpdate=true;
+  gpuBoards.detail.visible=boardsInView;
+  providerStreet.visible=zn==="out" && (c.x<118 || (current===HOME && c.x<160));
+  for(const station of landingStations) station.visible=Math.abs(c.x-station.position.x)<92;
+  gpuLight.visible=boardsInView;
   sun.castShadow=world.visible && Z.sun>0 || zn==="intro" || zn==="cut";
   ms.visible=zn==="model";
   scene.environment=(zn==="out"||zn==="room"||zn==="sea")&&skyEnv?skyEnv:roomEnv;
@@ -2142,11 +2185,16 @@ function zoneVis(zn){
   skyGroup.visible=zn==="out"||zn==="room"||lookingOut;
   // Keep the shadow frustum near the hero during the low street chase.
   const street=zn==="out" && c.x>12 && c.x<115 && c.y<14;
-  setShadowExt(zn==="room"?2.8:zn==="cut"?7:zn==="intro"?10:street?13:45);
+  const shore=zn==="out" && ((c.x>105 && c.x<137) || (c.x>239 && c.x<265));
+  const entrance=zn==="out" && c.x>280 && c.x<302;
+  const close=zn==="intro" || shore || entrance;
+  sun.shadow.bias=close?-.000085:-.0004;
+  sun.shadow.normalBias=zn==="intro" ? .006 : close ? .016 : .04;
+  setShadowExt(zn==="room"?2.8:zn==="cut"?7:zn==="intro"?10:street?13:shore||entrance?19:45);
   writingDesk.updateView(camera,zn==="room");
   seaLabel.visible=zn==="sea" && current===2 && beat===1;
   campus.visible=c.x>=225 && world.visible;
-  roofHardware.visible=c.x>240&&c.x<445&&zn!=="dc";
+  roofHardware.visible=c.y>12.35&&c.x>240&&c.x<445&&zn!=="dc";
   dataHallFittings.visible=c.x>249&&c.x<410&&Math.abs(c.z)<45&&c.y<14;
 }
 
@@ -2174,7 +2222,7 @@ function showsNarratedSubject(cue,zone){
     case "predict":
     case "loop": return ms.visible && layers.root.visible;
     case "home": return world.visible && (heroVis>.5 || phoneState.delivery==="sealed") && (zone==="dc" || zone==="room" || zone==="out" || zone==="sea");
-    case "answer": return zone==="room" && (phoneState.delivery==="unlocked" || phoneState.words.length>0);
+    case "answer": return zone==="room" && !!phoneState.delivery;
     case "recap": return replayed && (introFx.root.visible || fin===2);
   }
 }
@@ -2194,7 +2242,7 @@ function frame(){
 function step(dt,draw){
   amb+=dt;tickNature(amb);
   if(introOn){
-    const opening=introAt(lang,narration.waitingForEnd?narration.playbackTime:Infinity);
+    const opening=introAt(lang,narration.cueTime);
     if(introPhase!==opening.phase){introPhase=opening.phase;renderHUD();}
     if(reducedMotion.matches) introFx.tick(0,.06);
     else introFx.tick(amb,opening.progress,opening);
@@ -2203,43 +2251,61 @@ function step(dt,draw){
   if(replayed && fin<2) updateRecap();
   tickCaustics(amb);
   if(ms.visible){chipWorld.tick(amb,dt);capitals.tick(amb,dt);}
-  if(!waiting){
+  if(!waiting && !narration.holdingScene){
     let nc=clock+dt*Math.min(1,rate*boost);
     if(gates.length&&nc>=gates[0].t){nc=gates[0].t;waiting=true;renderHUD();}
     clock=nc;
   }
   runTasks();
+  if(shoreShot) shoreShot(shoreAt(lang,narration.cueTime));
+  // These cues are painted onto the same phone texture as the message.
+  // Redraw only at a change of state, never once per frame.
+  const sendTime=narration.cueTime-cues[lang].tap;
+  const tap=!introOn && current===0 && beat<0 && !busy && sendTime>=0 && sendTime<1.65;
+  const wifi=current===1 && beat<0 && narration.cueTime<cues[lang].router;
+  if(!!phoneState.showWifi!==wifi || !!phoneState.showSend!==tap){
+    phoneState.showWifi=wifi;
+    phoneState.showSend=tap;
+    redrawPhone();
+  }
+  if(current===HOME && beat===0 && !replayed){
+    const delivery=replyAt(lang,narration.cueTime);
+    if(delivery!==phoneState.delivery){
+      receiveReply(delivery);
+      if(delivery==="read") setTimer(20);
+    }
+  }
   frameGpu(dt);
   if(current===2 && beat===0 && !globeOn) focusFiber();
   if(current===MODEL && sub===0){
-    const cue=tokensAt(lang,narration.waitingForEnd?narration.playbackTime:Infinity);
+    const cue=tokensAt(lang,narration.cueTime);
     if(cue.phase!==tokenPhase){tokenPhase=cue.phase;renderHUD();}
     updateTokenLesson(tok,xs,ROW_Y,camera.aspect<.82,cue,reducedMotion.matches);
   }
   if(current===MODEL && sub>=3){
-    updatePrediction(narration.waitingForEnd?narration.playbackTime:Infinity);
+    updatePrediction(narration.cueTime);
   }
   if(current===MODEL && sub===1){
     // Each model rises as the guide names it.
-    const time=narration.waitingForEnd?narration.playbackTime:Infinity;
+    const time=narration.cueTime;
     capitals.show({city:+(time>=cues[lang].city),money:+(time>=cues[lang].money)},reducedMotion.matches);
   }
   if(current===MODEL && sub===2){
     // Both meanings stay up until the guide says what France tells us.
-    const time=narration.waitingForEnd?narration.playbackTime:Infinity;
+    const time=narration.cueTime;
     const settled=capitalSettled || time>=cues[lang].settled;
     capitals.show(settled?{city:1,glow:1}:{city:1,money:1},reducedMotion.matches);
   }
   cutFx.tick(amb);
   if(!introOn && current===0 && beat<0 && !busy && camera.aspect>=1 && !reducedMotion.matches){
     // Move close enough to read the sentence before the guide asks for a tap.
-    const read=smooth(.26,4.2,narration.waitingForEnd?narration.playbackTime:5);
+    const read=smooth(.26,4.2,narration.cueTime);
     camBase.x=POSE[0].cam[0]+.055*read;
     lookGoal.y=POSE[0].look[1]+.014*read;
   }
   if(current===1 && beat<0){
     // Cut to the tower for the conditional sentence in each saved recording.
-    const cellular=narration.playbackTime >= cues[lang].cellular;
+    const cellular=narration.waitingForEnd && narration.cueTime >= cues[lang].cellular;
     if(cellular!==cellularView){
       dissolveView();
       cellularView=cellular;
@@ -2258,7 +2324,7 @@ function step(dt,draw){
   }
   // Bring up the map just before the guide points out the red lines.
   if(current===2 && done && !globeOn &&
-     (narration.playbackTime>=cues[lang].cables || !narration.waitingForEnd)){
+     narration.cueTime>=cues[lang].cables){
     dissolveView();showGlobe("web");
   }
 
@@ -2284,7 +2350,10 @@ function step(dt,draw){
   heroPaper.emissiveIntensity=.24*heroDark+.24*shine+.52*gold;
   // Outdoors the ground would cut the halo off in a straight line.
   heroHalo.material.depthTest=hz!=="out";
-  heroHalo.material.opacity=(.86+.12*Math.sin(amb*3.1))*gold;heroFlap.color.setHex(onRoute?0x704720:0xda9a41);heroFlap.emissiveIntensity=onRoute?.04:.22+.23*heroDark+.75*shine;heroGlow.material.opacity=.04*heroDark+.46*shine;
+  heroHalo.material.opacity=(onRoute?.26:.47+.05*Math.sin(amb*3.1))*gold;
+  heroFlap.color.setHex(onRoute?0x704720:0xb56e1b);
+  heroFlap.emissiveIntensity=onRoute?.04:.14+.18*heroDark+.62*shine;
+  heroGlow.material.opacity=.04*heroDark+.35*shine;
   const paperScale=(1-.3*shine)*(1-.12*contact);
   heroIn.scale.setScalar(paperScale);
   heroIn.rotation.set(-.72*contact,0,Math.sin(amb*1.3)*.06*(1-contact));
@@ -2348,8 +2417,11 @@ function step(dt,draw){
     if(fiberZoom) tmpV.lerp(fiberZoom.direction,smooth(0,.92,fiberZoom.progress)).normalize();
     camera.position.copy(GC).addScaledVector(tmpV,gDist);camera.lookAt(GC);camera.updateMatrixWorld();
     const reveal=smooth(.28,.86,regionZoom);
-    routePins.forEach(pin=>pin.scale.setScalar(.42*reveal));
-    globeRoute.tick(dt,{quiet:webOn,still:reducedMotion.matches});
+    const endpoint=onRoute && !fiberZoom ? routeAt(lang,narration.cueTime) : null;
+    const emphasis=endpoint && !reducedMotion.matches
+      ? smooth(0,.1,endpoint.age)*(1-smooth(.9,1,endpoint.age)) : 0;
+    routePins.forEach((pin,i)=>pin.scale.setScalar((.42+(endpoint?.pin===i ? .20*emphasis : 0))*reveal));
+    globeRoute.tick(dt,{quiet:webOn,still:reducedMotion.matches,zoom:regionZoom,endpoint});
     earth.setNight(!webOn);
     if(onRoute){
       // Project the same envelope at a readable size as the trip changes scale.
@@ -2375,7 +2447,8 @@ function step(dt,draw){
         sp.position.addScaledVector(gRight,sp.scale.x/2+.3*gf);
         if(sp===globeLabels[0]) sp.position.addScaledVector(gUp,-sp.scale.y*.55);
       }
-      sp.material.opacity=smooth(.85,.98,regionZoom);
+      const named=endpoint && sp===globeLabels[endpoint.pin];
+      sp.material.opacity=smooth(.85,.98,regionZoom)*(named ? 1 : 1-.43*emphasis);
       sp.visible=!webOn&&regionZoom>.85&&gTmp.copy(sp.userData.anchor).normalize().dot(tmpV)>.3;
     });
   }
@@ -2412,7 +2485,7 @@ function step(dt,draw){
   zoneCur.fog.lerp(zoneCol.set(haze),exitView?1-Math.exp(-dt*12):k);
   for(const key of ["den","sun","hemi","fill","exp"]) zoneCur[key]+=(Z[key]-zoneCur[key])*k;
   // Both directions meet at the same teal and extinction at the waterline.
-  if(camera.position.x>=130 && camera.position.x<=250){
+  if(camera.position.x>=126 && camera.position.x<=254){
     const height=camera.position.y+.15;
     const clear=smooth(0,height<0?1.65:1.15,Math.abs(height));
     zoneCur.fog.copy(shallows).lerp(zoneCol,clear);
@@ -2435,7 +2508,7 @@ function step(dt,draw){
   sun.intensity=zoneCur.sun;hemi.intensity=zoneCur.hemi;fill.intensity=zoneCur.fill;renderer.toneMappingExposure=zoneCur.exp;
   skyGroup.position.copy(camera.position);
   /* Keep the sun aimed at the scene even when its intensity fades to zero at depth. */
-  sun.target.position.copy(zn==="room"?deskFocus:focus);sun.position.copy(sun.target.position).addScaledVector(zn==="cut"?CUT_SUN:camera.position.x>=250?CAMPUS_SUN:SUN_DIR,140);
+  sun.target.position.copy(zn==="room"?deskFocus:focus);sun.position.copy(sun.target.position).addScaledVector(zn==="intro"?INTRO_SUN:zn==="cut"?CUT_SUN:camera.position.x>=250?CAMPUS_SUN:SUN_DIR,140);
   fill.position.copy(focus);
   fill.position.y+=zn==="model"?5:2.6;fill.position.z+=zn==="model"?7:0;
   fill.color.setHex(zn==="sea"?0x99deff:0xcfe0ff);
@@ -2525,7 +2598,7 @@ showIntro();
     zoneVis(zn);updateWater(amb,camera);
     globe.visible=camera.position.x>1900;
     extras().forEach(o=>{o.userData.warmWas??=o.visible;o.visible=zn==="model"||o.userData.warmWas;});
-    sun.target.position.copy(look);sun.position.copy(look).addScaledVector(zn==="cut"?CUT_SUN:camera.position.x>=250?CAMPUS_SUN:SUN_DIR,140);sun.target.updateMatrixWorld();
+    sun.target.position.copy(look);sun.position.copy(look).addScaledVector(zn==="intro"?INTRO_SUN:zn==="cut"?CUT_SUN:camera.position.x>=250?CAMPUS_SUN:SUN_DIR,140);sun.target.updateMatrixWorld();
   };
   /* Restore the intro immediately after each offscreen preparation view. */
   const restore=()=>{
@@ -2538,7 +2611,7 @@ showIntro();
     // A first interaction can arrive between a warm-up and the next frame.
     // Never leave the camera or lights pointed at an off-screen location.
     zoneVis("intro");
-    sun.target.position.copy(lookCur);sun.position.copy(lookCur).addScaledVector(SUN_DIR,140);
+    sun.target.position.copy(lookCur);sun.position.copy(lookCur).addScaledVector(INTRO_SUN,140);
   };
   /* things the story only shows later (inside a part of the world that is on) are switched on for a moment too.
      Parts switched off for this view stay off, and so does anything holding a light, so the lighting matches the screen. */

@@ -23,7 +23,7 @@ export const narrationLines = [
   {
     "id": "wireless",
     "en": "See the Wi-Fi icon? This phone sends your question to the router on the desk. If you turn Wi-Fi off and use mobile data, your phone talks to a cell tower instead.",
-    "es": "¿Ves el símbolo de wifi? Este teléfono envía tu pregunta al router del escritorio. Si apagas el wifi y usas datos móviles, el teléfono se comunica con una antena de telefonía móvil."
+    "es": "¿Ves el símbolo de wifi? Este teléfono envía tu pregunta al router del escritorio. Si usas datos móviles, el teléfono se comunica con una antena de telefonía móvil."
   },
   {
     "id": "radio",

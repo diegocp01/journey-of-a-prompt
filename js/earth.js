@@ -1,5 +1,28 @@
 // Composite the cloud cover with the surface so they share one depth sample at every viewing angle.
 import * as THREE from 'three';
+import { rng } from './nature.js';
+
+// At street scale a single night-map pixel can cover a whole neighborhood.
+// Modulate the existing lights with fine warm and cool points. Mip filtering
+// collapses the variation to a soft glow during the pullback.
+function cityLights() {
+  const size = 256, random = rng(801);
+  const tile = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = x + Math.floor(3 * Math.sin(y * .074));
+    const arterial = (u + 2 * y) % 77 === 0 || (2 * x - y) % 119 === 0;
+    const street = u % 5 === 0 || y % 7 === 0;
+    const lit = arterial || random() < (street ? .48 : .13);
+    tile[y * size + x] = lit ? 140 + 115 * random() : 10 + 35 * random();
+  }
+  const grid = new THREE.DataTexture(tile, size, size, THREE.RedFormat);
+  grid.wrapS = grid.wrapT = THREE.RepeatWrapping;
+  grid.magFilter = THREE.LinearFilter;
+  grid.minFilter = THREE.LinearMipmapLinearFilter;
+  grid.generateMipmaps = true;
+  grid.needsUpdate = true;
+  return grid;
+}
 
 export function addEarth(globe, radius) {
   const loader = new THREE.TextureLoader();
@@ -12,6 +35,7 @@ export function addEarth(globe, radius) {
   }
   const uniforms = {
     surface: atlas('surface', true),
+    grid: { value: cityLights() },
     night: atlas('night', true),
     relief: atlas('relief-clouds'),
     sunward: { value: new THREE.Vector3(-0.65, 0.48, 0.58).normalize() },
@@ -29,7 +53,7 @@ export function addEarth(globe, radius) {
   const header = `
     varying vec2 geoUV;
     varying vec3 radial, towardEye;
-    uniform sampler2D surface, night, relief;
+    uniform sampler2D surface, night, relief, grid;
     uniform vec3 sunward;`;
   function shell(name, scale, fragment, options = {}) {
     const mat = new THREE.ShaderMaterial({
@@ -60,7 +84,13 @@ export function addEarth(globe, radius) {
       float cover = texture2D(relief, geoUV + .0018 * vec2(dot(sunward,east), dot(sunward,cross(east,n)))).b;
       vec3 lit = albedo * (.19 + 1.08 * max(light, 0.)) * (1. - .30 * smoothstep(.18,.9,cover));
       float glint = pow(max(0.,dot(n,normalize(sunward+v))), 70.) * (1.-terrain.g);
-      vec3 cities = texture2D(night, geoUV).rgb * 1.95;
+      vec3 cities = texture2D(night, geoUV).rgb * 1.82;
+      float detail = 1. - smoothstep(1.5, 6.5, length(towardEye));
+      if (detail > 0.) {
+        float point = texture2D(grid, geoUV * vec2(164., 82.)).r;
+        vec3 street = mix(vec3(.21,.18,.25), vec3(3.8,2.66,1.55), point);
+        cities *= mix(vec3(1.), street, detail);
+      }
       vec3 color = mix(albedo*.065 + cities, lit + vec3(.47,.57,.68)*glint, day);
       float rim = pow(1.-clamp(dot(v,n),0.,1.), 3.4);
       color += vec3(.038,.19,.48)*rim*(.15+.85*day);

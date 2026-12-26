@@ -42,11 +42,6 @@ function dataTex(w, h, fill, { color = false, repeat = [1, 1] } = {}) {
   t.anisotropy = 8; t.needsUpdate = true;
   return t;
 }
-/* fine rings moulded into the plastic jacket (as a normal map: slopes along the length) */
-const ribNormal = (rings) => dataTex(64, 4, (u) => {
-  const s = Math.sin(TAU * u) * 0.55;
-  return [Math.round(127.5 + 127 * s), 128, Math.round(255 * Math.sqrt(1 - s * s * 0.5)), 255];
-}, { repeat: [rings, 1] });
 /* a speckled, slightly grainy surface for the white insulation and the sand */
 const grainNormal = (seed, k = 0.35) => {
   const r = rng(seed);
@@ -120,7 +115,7 @@ function boulder(r, seed, detail=5) {
   return g;
 }
 
-export function createCableCutaway(scene, glow, onTextureLoaded) {
+export function createCableCutaway(scene, glow, onTextureLoaded, seaJacket) {
   const root = new THREE.Group();
   root.name = 'Cable cut open';
   root.position.copy(CUT_AT);
@@ -192,10 +187,9 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
   /* ---------- the cable's outside: red ribbed plastic, lying on the sand and rising to the cut ---------- */
   const RJ = JACKET_RADIUS;
   const jacketColor = 0xb51b19;
-  const jacketMat = new THREE.MeshPhysicalMaterial({
-    color: jacketColor, roughness: 0.42, metalness: 0.05, clearcoat: 0.27, clearcoatRoughness: 0.48,
-    normalMap: ribNormal(1), normalScale: new THREE.Vector2(0.55, 0.55), envMapIntensity: 0.9,
-  });
+  const jacketMat = seaJacket.clone();
+  jacketMat.roughness = 0.52;
+  jacketMat.envMapIntensity = 0.78;
   addCaustics(jacketMat, { scale: 0.62, strength: 0.6 });
   {
     const pts = [V(0, H, 0), V(-BACK, H, 0), V(-BACK - 1.6, H - 0.12, 0), V(-BACK - 3.2, 0.66, -0.25)];
@@ -203,7 +197,13 @@ export function createCableCutaway(scene, glow, onTextureLoaded) {
     const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.3);
     const len = curve.getLength();
     const g = new THREE.TubeGeometry(curve, 300, RJ, 48, false);
-    jacketMat.normalMap.repeat.set(len / 0.028, 1);
+    // The magnified tube runs back from the cut towards the shore.
+    // Mirror both axes, preserving the pitch at about 7 cable diameters.
+    for (const key of ['map', 'normalMap']) {
+      const t = seaJacket[key].clone();
+      t.repeat.set(-len / (RJ * 13.7), -1);
+      jacketMat[key] = t;
+    }
     const m = new THREE.Mesh(g, jacketMat); m.castShadow = m.receiveShadow = true; root.add(m);
   }
 

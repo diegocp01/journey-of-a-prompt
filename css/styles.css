@@ -75,6 +75,10 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:220px;pointer
 @media(min-width:901px){.top,.bottom{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}
   .top{top:max(16px,env(safe-area-inset-top))}.bottom{bottom:max(10px,env(safe-area-inset-bottom))}}
 @media(max-width:900px){.caption{top:52px}}
+@media (orientation:portrait){
+  /* Keep the chip's overhead copper out of the text contrast range. */
+  .model-view::before{background:linear-gradient(180deg,#040a1cd9,#040a1cb8 55%,transparent)}
+}
 
 /* Keep the model and its captions separate on short phone screens. */
 @media(max-height:540px) and (orientation:landscape){

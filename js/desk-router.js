@@ -45,7 +45,7 @@ function shell(rings) {
   return g;
 }
 
-export function buildRouter(parent, brass) {
+export function buildRouter(parent, brass, { miniature = false } = {}) {
   const satin = new THREE.MeshPhysicalMaterial({
     color: 0xf1e1d0,
     vertexColors: true,
@@ -88,7 +88,7 @@ export function buildRouter(parent, brass) {
     byMaterial.get(mat).push(shape);
     if (shape !== g) g.dispose();
   }
-  const block = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 2, r);
+  const block = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, miniature ? 1 : 2, r);
   for (const x of [-0.081, 0.081])
     for (const z of [-0.033, 0.033]) part(new THREE.CylinderGeometry(0.007, 0.0064, 0.003, 16), rubber, x, 0.0015, z);
   part(
@@ -145,7 +145,7 @@ export function buildRouter(parent, brass) {
     cut.closePath();
     lid.holes.push(cut);
   }
-  const grille = new THREE.ExtrudeGeometry(lid, { depth: 0.0009, bevelEnabled: false, curveSegments: 5 });
+  const grille = new THREE.ExtrudeGeometry(lid, { depth: 0.0009, bevelEnabled: false, curveSegments: miniature ? 2 : 5 });
   grille.rotateX(-Math.PI / 2);
   part(grille, satin, 0, top - 0.0009);
   part(block(0.112, 0.001, 0.019, 0.0004), rubber, 0, top - 0.0036, -0.025);
@@ -171,7 +171,7 @@ export function buildRouter(parent, brass) {
         [0.0035, 0.0992],
         [0, 0.0994],
       ].map(([radius, y]) => new THREE.Vector2(radius, y)),
-      36,
+      miniature ? 14 : 36,
     );
     antenna.rotateX(-0.028).rotateZ(0.046 - side * 0.008);
     if (side === -1) {
@@ -183,6 +183,16 @@ export function buildRouter(parent, brass) {
   }
   part(block(0.0178, 0.0028, 0.0012, 0.0005), socket, 0, 0.0235, 0.05083);
   part(block(0.0168, 0.0021, 0.0014, 0.00068), opal, 0, 0.0235, 0.05125);
+  function assemble() {
+    for (const [mat, geometries] of byMaterial) {
+      const m = new THREE.Mesh(mergeGeometries(geometries), mat);
+      m.castShadow = m.receiveShadow = true;
+      parent.add(m);
+      geometries.forEach((g) => g.dispose());
+    }
+  }
+  // The tabletop model has its own cable and no desk to run leads behind.
+  if (miniature) return assemble();
   // Rear network sockets, pin contacts, and the strain relief on the power lead.
   for (const x of [-0.03, -0.011]) {
     part(block(0.0168, 0.0112, 0.0021, 0.0008), socket, x, 0.023, -0.0507);
@@ -249,12 +259,7 @@ export function buildRouter(parent, brass) {
   );
   lightSpill.position.set(0, 0.0235, 0.052);
   parent.add(lightSpill);
-  for (const [mat, geometries] of byMaterial) {
-    const m = new THREE.Mesh(mergeGeometries(geometries), mat);
-    m.castShadow = m.receiveShadow = true;
-    parent.add(m);
-    geometries.forEach((g) => g.dispose());
-  }
+  assemble();
   const pulse = new THREE.Mesh(new THREE.SphereGeometry(.0038, 16, 12),
     new THREE.MeshBasicMaterial({color:0xb2ff8b, toneMapped:false}));
   pulse.name = 'Ethernet activity';

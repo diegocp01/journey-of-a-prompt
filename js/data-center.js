@@ -2,6 +2,7 @@
 // and open GPU blades add physical hardware where the camera comes within reach.
 import * as THREE from 'three';
 import {rigidParts} from './rigid-parts.js';
+import { grassClump, rng } from './nature.js';
 import { createGpuBoards } from './gpu-board.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -160,13 +161,20 @@ export function acceleratorRack(parent, rackX, chips, envMap) {
     // The middle sled is the one the camera visits.
     for(const side of [-1,1]) places.push({x:side*.177,y:y+.176,z:-.031,hero:k===2});
   }
-  const boards=createGpuBoards(frame,places,envMap);
+  const detail=new THREE.Group();
+  detail.name='Accelerator board components';
+  frame.add(detail);
+  const boards=createGpuBoards(detail,places,envMap);
   chips.push(...boards.chips);
   p.finish();
-  return boards;
+  return {...boards,detail};
 }
 
-export function securityVestibule(scene, routeLight) {
+export function securityVestibule(scene, routeLight, floor) {
+  const lobby = new THREE.Group();
+  lobby.position.x = 300;
+  scene.add(lobby);
+  paving(lobby, floor, false);
   const arch=new THREE.Group();arch.name='Security vestibule and optical gate';arch.position.x=310;scene.add(arch);
   const p=hardware(arch);
   const shell=steel(0x819093,.39,.55),rubber=steel(0x182326,.76,.15),satin=steel(0x47565e,.47,.42),
@@ -190,6 +198,18 @@ export function securityVestibule(scene, routeLight) {
     for(let i of [-1,1]){
       p.pin(rubber,-.237,.075,z+i*.21,.026,.018);
       p.box(shell,-.1,3.36,sign*(.68+i*.135),.12,.08,.16);
+    }
+  }
+  // A narrow inset follows the incoming line to the scanner. Dark joints
+  // give the warm lights on the side walls something to pick out.
+  for (const sign of sides) {
+    p.box(rubber, -5.08, .026, sign * .139, 9.0, .012, .051);
+    p.box(shell, -5.08, .031, sign * .168, 9.0, .018, .015);
+    p.box(satin, .1, .025, sign * 2.32, 15.18, .01, .07);
+    for (let j = 0; j < 8; j++) {
+      const x = -7.6 + j*1.79;
+      p.box(rubber, x, 4.934, sign*3.55, .049, .11, 4.56);
+      p.box(satin, x, 4.875, sign*3.55, .094, .03, 4.56);
     }
   }
   // Three output contacts match the three marked lanes beyond the gate. The
@@ -255,6 +275,15 @@ export function securityVestibule(scene, routeLight) {
     p.box(shell,bay,4.10,z-sign*.06,2.83,.085,.23);
     p.box(diffuser,bay,4.055,z-sign*.153,2.70,.023,.035);
     p.box(satin,bay,.322,z-sign*.055,2.83,.08,.18);
+  }
+  for(const sign of sides) {
+    p.box(satin, -.95, 4.792, sign*2.22, 16.95, .18, .32);
+    p.box(diffuser, -.95, 4.707, sign*2.22, 16.6, .045, .085);
+    for(let j=0;j<10;j++){
+      const x=-8.57+j*1.72;
+      p.box(satin,x,.033,sign*4.79,1.4,.022,.18);
+      p.box(diffuser,x,.05,sign*4.79,1.14,.012,.036);
+    }
   }
   // The rear wall frames the three operating lanes with two deeper reveals.
   for(const z of [-5.18,4.45]) {
@@ -364,13 +393,150 @@ export function chillerGuards(scene) {
   }
 }
 
-export function facilityEntrance(world) {
+// Both sides of the threshold use the same terrazzo aggregate. Bake
+// contact shading and broad pools from the linear fixtures into the
+// vertex colors instead of adding shadow-casting lights in the doorway.
+function paving(parent, material, outside) {
+  const [x0, x1, width] = outside ? [-6, .4, 10] : [.4, 18, 12];
+  const geo = new THREE.PlaneGeometry(x1 - x0, width, outside ? 44 : 80, 48)
+    .rotateX(-Math.PI / 2).translate((x1 + x0) / 2, .02, 0);
+  const {position, uv} = geo.attributes;
+  const colors = [];
+  const smooth = THREE.MathUtils.smoothstep;
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), z = Math.abs(position.getZ(i));
+    uv.setXY(i, x / .92, position.getZ(i) / 1.24);
+    const pool = (dx, dz, sx, sz) => Math.exp(-((dx/sx)**2 + (dz/sz)**2));
+    if (outside) {
+      const feet = pool(x + 1.9,z - 2.58,.31,.29) + pool(x + 4.1,z - 2.58,.31,.29);
+      const bed = pool(Math.max(0,Math.abs(x + 2.44) - 1.26),z - 4.14,.58,.72);
+      const edge = smooth(Math.hypot(x,Math.max(2-z,0)),.06,1.1);
+      const light = (1 - .78 * feet - .85 * bed) * (.41 + .59*edge) * (.65 + .35*smooth(z,.04,.46));
+      const gold = pool(x + .94,z - 2.7,.79,.55);
+      colors.push(.98*light + gold, .98*light + .57*gold, light + .21*gold);
+    } else {
+      const base = .33 + .65*smooth(6-z,0,1.6);
+      const feet = pool(x - 10,z - 1.4,.52,.46) + pool(x - 14,z,1.23,1.35);
+      const light = base * (1-.85*feet) * (.77 + .23*smooth(z,.08,.34));
+      const ceiling = pool(x-4,z,1.73,2) + pool(x-9,z,1.77,2) + pool(x-14,z,1.8,2);
+      const side = pool(z-5.33,Math.abs(x-10)-3.61,1.22,1.96);
+      colors.push(light * (.83 + ceiling + 2.9*side), light * (.94 + 1.22*ceiling + 1.32*side),
+        light * (1.08 + 1.56*ceiling + .34*side));
+    }
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const stone = material.clone();
+  stone.vertexColors = true;
+  stone.color.setHex(outside ? 0xc3c4c1 : 0x999e9c);
+  stone.roughness = outside ? .74 : .41;
+  const deck = new THREE.Mesh(geo,stone);
+  deck.name = outside ? 'Entrance paving' : 'Security hall terrazzo';
+  deck.receiveShadow = true;
+  parent.add(deck);
+}
+
+function plantBeds(parent) {
+  const random = rng(72), clump = grassClump(random);
+  const beds = new THREE.InstancedMesh(clump, new THREE.MeshStandardMaterial({
+    vertexColors: true, side: THREE.DoubleSide, roughness: .82,
+  }), 76);
+  const pose = new THREE.Object3D();
+  for (let i = 0; i < beds.count; i++) {
+    const t = (i % 38) / 38;
+    pose.position.set(-3.71 + t * 2.59, .61, (i < 38 ? -1 : 1) * (3.9 + .48*random()));
+    pose.scale.setScalar(.36 + .42*random() + .29*t);
+    pose.rotation.y = random() * Math.PI * 2;
+    pose.updateMatrix();
+    beds.setMatrixAt(i,pose.matrix);
+  }
+  beds.receiveShadow = true;
+  beds.name = 'Entry garden';
+  parent.add(beds);
+}
+
+export function facilityEntrance(world, floor) {
   const facade=new THREE.Group();
   facade.name='Panelized facade and service court';facade.position.x=300;world.add(facade);
+  paving(facade, floor, true);
+  plantBeds(facade);
   const p=hardware(facade),aluminum=steel(0x93a3a9,.55,.44), graphite=steel(0x313f48,.59,.33),
     concrete=steel(0x9d9f99,.88,.04), rubber=steel(0x222e33,.76,.10), bronze=steel(0x9b7c58,.52,.49);
   const lens=new THREE.MeshStandardMaterial({color:0xf4e8c4,emissive:0xffe1ad,emissiveIntensity:1.35,roughness:.36});
+  const glazing = paint(256,256,g=>{
+    // Horizontal bands in the solar coating break up the sky reflection.
+    const tint=g.createLinearGradient(0,0,0,256);
+    for (const [at,c] of [[0,'#0e1b2d'],[.23,'#384f68'],[.60,'#527488'],[.74,'#183045'],[1,'#132230']])
+      tint.addColorStop(at,c);
+    g.fillStyle=tint; g.fillRect(0,0,256,256);
+    for(let i=0;i<10;i++){
+      g.fillStyle=i%3?'#18384a44':'#718fa622';
+      g.fillRect(i*27,0,18,256);
+      g.fillStyle='#c7dfff42';g.fillRect(i*27,0,1,256);
+    }
+    g.fillStyle='#e7f8ff63';g.fillRect(0,17,256,3);
+    g.fillStyle='#13202a88';g.fillRect(0,176,256,10);
+  });
+  const glass = new THREE.MeshStandardMaterial({
+    map:glazing, emissiveMap:glazing, emissive:0x8097a6, emissiveIntensity:.33,
+    roughness:.21, metalness:.38, envMapIntensity:1.27,
+  });
+  const blue = new THREE.MeshStandardMaterial({
+    color:0x3b6c86, emissive:0x67d4ff, emissiveIntensity:.92, roughness:.31,
+  });
+  // Deep-set clerestory. Break the long elevation into panels with
+  // shadow gaps, a capped sill and a stand-off frame for the lit sign.
+  p.box(rubber,-.109,6.04,0,.155,3.48,9.78);
+  p.box(graphite,-.191,5.20,0,.061,1.33,9.71);
+  p.box(steel(0x162735,.49,.51),-.242,5.28,0,.072,1.12,6.49);
+  for(const y of [4.75,5.81])p.box(aluminum,-.284,y,0,.028,.022,6.49);
+  p.box(glass,-.212,6.78,0,.052,1.49,9.57);
+  for(const y of [6.02,7.53])p.box(aluminum,-.29,y,0,.29,.092,9.79);
+  for(let k=-6;k<=6;k++) {
+    p.box(graphite,-.30,6.76,k*.79,.19,1.48,.063);
+    p.box(aluminum,-.404,6.76,k*.79,.027,1.48,.026);
+  }
+  // The canopy casts a real shadow. Narrow soffit panels, a recessed
+  // warm reveal and its perimeter fascia show the depth of the overhang.
+  p.box(graphite,-.87,4.35,0,1.87,.15,6.72);
+  p.box(bronze,-.87,4.272,0,1.75,.025,6.50);
+  p.box(aluminum,-1.794,4.43,0,.076,.24,6.77);
+  p.box(lens,-1.82,4.35,0,.042,.028,6.53);
+  p.box(graphite,-2.83,.026,0,6.25,.014,.32);
+  for (const z of [-.162,.162]) {
+    p.box(aluminum,-2.83,.042,z,6.25,.028,.031);
+    for(let j=0;j<11;j++)p.box(bronze,-5.65+.55*j,.051,z,.076,.017,.069);
+  }
   for(const s of [-1,1]){
+    // Smoked side glazing with projecting mullions, sliding door
+    // pulls, card readers and a bank of bronze sun fins.
+    p.box(rubber,-.09,2.17,s*3.58,.17,4.18,2.64);
+    p.box(glass,-.186,2.22,s*3.54,.06,3.89,2.49);
+    for (const y of [.27, 3.38, 4.12]) p.box(aluminum,-.247,y,s*3.55,.094,.071,2.57);
+    for (const z of [2.31,3.54,4.81]) {
+      p.box(graphite,-.245,2.17,s*z,.19,4.17,.106);
+      p.box(aluminum,-.35,2.17,s*z,.028,4.17,.055);
+    }
+    p.box(aluminum,-.281,1.53,s*2.47,.044,.96,.04);
+    for(const y of [1.14,1.92])p.box(aluminum,-.244,y,s*2.47,.084,.04,.042);
+    for(const y of [1.17,1.26])p.box(graphite,-.23,y,s*2.91,.022,.039,1.17);
+    p.box(lens,-.346,2.18,s*3.42,.03,3.72,.046);
+    p.box(rubber,-.362,1.48,s*3.54,.12,.47,.265);
+    p.box(blue,-.427,1.58,s*3.54,.02,.066,.162);
+    for(let i=0;i<4;i++)p.box(aluminum,-.428,1.36+.036*i,s*3.54,.021,.012,.12);
+    for(let i=0;i<10;i++){
+      const z=s*(3.72+i*.115);
+      p.box(bronze,-.338,2.28,z,.21,3.74,.044);
+      p.box(bronze,-.292,5.22,z,.123,1.22,.042);
+    }
+    for(const y of [.18,4.24,5.92])p.box(graphite,-.255,y,s*3.615,.39,.107,2.61);
+    // A dark toe kick, satin coping and louvered fronts on the two beds.
+    const bedZ=s*4.14;
+    p.box(rubber,-2.44,.11,bedZ,2.76,.18,.81);
+    p.box(concrete,-2.44,.378,bedZ,2.88,.42,.937);
+    p.box(graphite,-2.44,.54,bedZ,2.91,.097,.971);
+    p.box(rubber,-2.44,.595,bedZ,2.74,.047,.82);
+    p.box(lens,-3.832,.167,bedZ,.028,.035,.72);
+    for(let j=0;j<17;j++)p.box(bronze,-3.892,.36,bedZ-.404+j*.05,.043,.342,.022);
     // Pressed maintenance louver cassettes break up the tall blind elevation.
     for(const bay of [7.4,11.9,21.9]){
       const z=s*bay;
@@ -394,14 +560,16 @@ export function facilityEntrance(world) {
     // Satin reveal surrounds the entry canopy; a warm recessed ribbon and
     // transverse seams give its underside a depth cue on the fast approach.
     p.box(aluminum,-.85,4.50,s*3.22,1.65,.245,.086);
-    p.box(bronze,-.84,4.281,s*2.53,1.43,.041,.083);
-    p.box(lens,-.84,4.255,s*2.53,1.34,.015,.053);
+    p.box(bronze,-.84,4.247,s*2.53,1.43,.041,.083);
+    p.box(lens,-.84,4.222,s*2.53,1.34,.015,.053);
     p.box(aluminum,-.16,2.13,s*2.27,.28,4.26,.084);
     for(const x of [-4.1,-1.9]){
       const z=s*2.58;
       p.box(concrete,x,.065,z,.39,.13,.39);
       p.box(graphite,x,.51,z,.163,.88,.164);
-      p.box(aluminum,x,.867,z,.173,.075,.174);
+      p.box(lens,x,.838,z,.174,.10,.174);
+      p.box(aluminum,x,.919,z,.178,.069,.178);
+      p.box(rubber,x,.184,z,.20,.109,.20);
     }
     for(const x of [-32,-22,-12,-3]){
       const z=s*5.5;
@@ -413,7 +581,6 @@ export function facilityEntrance(world) {
       for(let j=0;j<4;j++)p.box(aluminum,x,4.081,z-s*.548+(j-1.5)*.08,.36,.015,.012);
     }
   }
-  for(let i=0;i<9;i++)p.box(graphite,-1.66+i*.19,4.281,0,.017,.033,6.28);
-  p.box(aluminum,-1.62,4.41,0,.094,.245,6.48);
+  for(let i=0;i<9;i++)p.box(graphite,-1.66+i*.19,4.253,0,.017,.023,6.28);
   p.finish();
 }

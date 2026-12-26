@@ -1,5 +1,5 @@
 /* The opening screen: a small 3D model of the whole trip.
-   A phone on the left, a cell tower, a cable through the sea, a data center on the right,
+   A phone on the left, a Wi-Fi router, a cable through the sea, a data center on the right,
    and points of light flowing from the phone to the data center (gold) and back (blue).
    It sits far away from the rest of the world, so nothing else is in view. */
 import * as THREE from 'three';
@@ -8,6 +8,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {paintPhone,phoneLayout} from './phone-screen.js';
 import {buildRouter} from './desk-router.js';
 import {cableShip} from './cable-ship.js';
+import {miniatureCoast, groundY} from './miniature-coast.js';
 import {detailMiniatures} from './intro-miniatures.js';
 
 export const INTRO_AT = new THREE.Vector3(-2000, 0, 0);
@@ -47,7 +48,6 @@ export function createIntro(scene, glow, copy) {
   /* ---- the phone ---- */
   const phone = new THREE.Group();
   phone.position.set(-6.3, 1.90, 0); phone.rotation.set(-.08, .5, .04); root.add(phone);
-  add(new THREE.Mesh(new RoundedBoxGeometry(1.6, 3.2, .2, 4, .12), mat(0x16181d, {r: .25, m: .9, env: 1.3})), 0, 0, 0, phone);
   const screenTex=canvasTex(phoneLayout.width,phoneLayout.height,()=>{});
   let phoneMode;
   function paintScreen(mode) {
@@ -86,7 +86,6 @@ export function createIntro(scene, glow, copy) {
     beam(corner(0, i), corner(3.7, i), .035);
     for (let l = 0; l < 4; l++) { beam(corner(l * .92 + .92, i), corner(l * .92 + .92, (i + 1) % 4), .018); beam(corner(l * .92, i), corner(l * .92 + .92, (i + 1) % 4), .016); }
   }
-  for (let k = 0; k < 3; k++) { const a = k * 2.094 + .4; add(new THREE.Mesh(new THREE.BoxGeometry(.1, .62, .22), mat(0xeef0f3, {r: .5})), Math.cos(a) * .3, 3.55, Math.sin(a) * .3, tower).rotation.y = -a; }
   add(new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .6, 6), steel), 0, 4.0, 0, tower);
   const beacon = add(new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 12), mat(0, {e: 0xff4040, ei: 4})), 0, 4.32, 0, tower);
   const rings = [0, 1, 2].map(() => {
@@ -97,9 +96,10 @@ export function createIntro(scene, glow, copy) {
   /* ---- the data center ---- */
   const dc = new THREE.Group();
   dc.position.set(6.3, 0, 0); root.add(dc);
-  add(new THREE.Mesh(new RoundedBoxGeometry(3.6, 2.4, 2.8, 3, .06), mat(0x182036, {r: .45, m: .5, env: 1})), 0, 1.2, 0, dc);
-  const rackTex = canvasTex(256, 128, (g, w, h) => {
-    g.fillStyle='#050f1a';g.fillRect(0,0,w,h);
+  add(new THREE.Mesh(new RoundedBoxGeometry(3.6, 2.4, 2.8, 3, .06), mat(0x26344a, {r: .49, m: .43, env: 1})), 0, 1.2, 0, dc);
+  const rackTex = canvasTex(768, 384, (g) => {
+    g.scale(3,3);
+    g.fillStyle='#050f1a';g.fillRect(0,0,256,128);
     for(let rack=0;rack<6;rack++) {
       const x=5+41*rack;
       g.fillStyle='#354655';g.fillRect(x,3,1,122);
@@ -107,8 +107,11 @@ export function createIntro(scene, glow, copy) {
         const y=7+unit*11;
         g.fillStyle='#243645';g.fillRect(x+3,y,35,9);
         g.fillStyle='#081220';g.fillRect(x+5,y+1,31,6);
-        g.fillStyle='#475563';
-        for(let k=0;k<8;k++) g.fillRect(x+6+k*2,y+2,1,5);
+        g.fillStyle='#384f5e';
+        for(let k=0;k<15;k++) g.fillRect(x+6+k*1.17,y+1.8,.54,4.7);
+        g.fillStyle='#768994';
+        g.fillRect(x+3,y+1,1,6);g.fillRect(x+36,y+1,1,6);
+        g.fillRect(x+26,y+1.2,8,.48);
         g.fillStyle=(rack+unit*3)%7 ? '#62dbff' : '#ffb450';
         g.fillRect(x+31,y+3,3,3);
         if((rack+unit)%4) g.fillRect(x+26,y+3,2,3);
@@ -117,26 +120,30 @@ export function createIntro(scene, glow, copy) {
   });
   const racks = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.55), new THREE.MeshBasicMaterial({map: rackTex, toneMapped: false}));
   racks.position.set(0, 1.15, 1.405); dc.add(racks);
-  const cyan = mat(0, {e: 0x35d6ff, ei: 2.4});
-  add(new THREE.Mesh(new THREE.BoxGeometry(3.64, .05, .05), cyan), 0, 2.25, 1.41, dc);
-  add(new THREE.Mesh(new THREE.BoxGeometry(.05, .05, 2.84), cyan), -1.81, 2.25, 0, dc);
-  /* glowing doorway on the side the light arrives at */
-  [[0, 1.0, .46], [0, 1.0, -.46]].forEach(([x, y, z]) => add(new THREE.Mesh(new THREE.BoxGeometry(.05, 1.0, .05), cyan), -1.82 + x, y - .5, z, dc));
-  add(new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .97), cyan), -1.82, 1.0, 0, dc);
-  [[-.9, -.6], [.2, .5], [1.1, -.5]].forEach(([x, z]) => add(new THREE.Mesh(new THREE.BoxGeometry(.7, .32, .7), mat(0x3a4560, {r: .5, m: .5})), x, 2.56, z, dc));
   const dcLight = new THREE.PointLight(0x6bceff, 6, 10, 2); dcLight.position.set(5.2, 2.4, 2.4); root.add(dcLight);
 
   detailMiniatures(root, phone, tower, dc);
-  const rockShip = cableShip(root);
+  const updateCoast = miniatureCoast(root, cableShip(root));
 
   /* ---- the road the message takes ---- */
   const gateway=new THREE.Group();
   gateway.name='Home Wi-Fi router';gateway.position.set(-3.83,.055,.98);gateway.scale.setScalar(8);
-  buildRouter(gateway,steel);root.add(gateway);
-  const air = new THREE.CatmullRomCurve3([V(-5.68,2.55,.05), V(-5.1,2.67,.49), V(-4.41,2.22,.9), V(-3.83,.49,.98)],false,'centripetal');
-  const ground = new THREE.CatmullRomCurve3([V(-3.83,.49,.98),V(-3.8,.17,.59),V(-3.6,.13,.38),V(-2,.13,.4),V(-1,.09,.89),V(-.42,-.085,.96),V(1,-.15,.39),V(2.33,-.095,-.39),V(2.92,.09,-.35),V(3.7,.13,-.25),V(4.3,.3,0),V(4.5,.52,0)],false,'centripetal');
-  const cablePts=ground.getPoints(120);
-  const cable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cablePts), 140, .055, 8), mat(0, {e: 0x35d6ff, ei: 1.5}));
+  buildRouter(gateway,steel,{miniature:true});root.add(gateway);
+  const air = new THREE.CatmullRomCurve3([V(-5.68,2.55,.05), V(-5.1,2.67,.49), V(-4.41,2.22,.9), V(-3.83,.245,.98)],false,'centripetal');
+  // Lay a single jacket on the actual profile. Constrain its endpoints
+  // to the router and the raised cable entry on the data center wall.
+  const plan = new THREE.CatmullRomCurve3([
+    V(-3.83,.245,.98),V(-3.83,.245,.58),V(-3.65,0,.36),V(-3.2,0,.30),
+    V(-2,0,.4),V(-1,0,.89),V(-.42,0,.96),V(1,0,.39),V(2.33,0,-.39),
+    V(2.92,0,-.35),V(3.7,0,-.25),V(4.3,.31,0),V(4.5,.52,0)
+  ],false,'centripetal');
+  const ground = new THREE.CatmullRomCurve3(plan.getSpacedPoints(96).map(p=>{
+    p.y=Math.max(p.y,groundY(p.x,p.z)+.058);
+    return p;
+  }));
+  const cable = new THREE.Mesh(new THREE.TubeGeometry(ground, 124, .064, 8),
+    mat(0xd11b14, {r:.51, m:.06, e:0xee1104, ei:.24}));
+  cable.receiveShadow=true;
   root.add(cable);
   const path = new THREE.CurvePath(); path.add(air); path.add(ground);
   const dots = (count, color, size) => {
@@ -164,9 +171,9 @@ export function createIntro(scene, glow, copy) {
     g.beginPath();g.moveTo(4,6);g.lineTo(w/2,h*.61);g.lineTo(w-4,6);g.closePath();g.fill();
   });
   const letter=new THREE.Sprite(new THREE.SpriteMaterial({map:paper,transparent:true,depthWrite:false,toneMapped:false}));
-  letter.scale.set(1.12,.76,1);root.add(letter);
+  letter.scale.set(1.12,.76,1);letter.renderOrder=2;root.add(letter);
   function tick(t, progress, opening) {
-    rockShip(t);
+    updateCoast(t);
     const returning = opening?.phase === 'reply';
     // This is the Wi-Fi route. Leave the broadcast rings to the wide recap.
     tower.scale.setScalar(opening ? .53 : 1);
@@ -189,16 +196,16 @@ export function createIntro(scene, glow, copy) {
     /* packets of gold light leave the phone one after another; blue ones come back */
     out.visible=!opening || (!returning && progress>.06);
     back.visible=!opening || (returning && progress>0);
-    out.material.size=opening ? .29 : .5;
+    out.material.size=opening ? .23 : .4;
     back.material.size=opening ? .31 : .4;
     const a = out.geometry.attributes.position, b = back.geometry.attributes.position;
     if(out.visible) for (let i = 0; i < a.count; i++) {
-      const u = (t * .085 + Math.floor(i / 7) / 12 - (i % 7) * .0075 + 10) % 1;
-      path.getPointAt(u, p); a.setXYZ(i, p.x, p.y, p.z);
+      const u = (t * .085 + Math.floor(i / 7) / 12 - (i % 7) * .0042 + 10) % 1;
+      path.getPointAt(u, p); a.setXYZ(i, p.x, p.y + .06, p.z + .035);
     }
     if(back.visible) for (let i = 0; i < b.count; i++) {
       const u = 1 - ((t * .085 + Math.floor(i / 6) / 6 - (i % 6) * .0075 + .04 + 10) % 1);
-      path.getPointAt(u, p); b.setXYZ(i, p.x, p.y + .2, p.z - .12);
+      path.getPointAt(u, p); b.setXYZ(i, p.x, p.y + .062, p.z - .04);
     }
     a.needsUpdate=out.visible;
     b.needsUpdate=back.visible;

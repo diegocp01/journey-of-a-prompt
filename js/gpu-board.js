@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from './nature.js';
+import { faceBevel } from './rigid-parts.js';
 import { dieSurface } from './silicon.js';
 
 // Board units are ten centimeters.
@@ -294,7 +295,7 @@ export function createGpuBoards(parent, places, envMap) {
   row(-1.3, 1.34, 1.3, 1.34, 46, Math.PI / 2, 0, 0.95);
   row(-1.3, 1.4, 1.3, 1.4, 46, Math.PI / 2, 0, 0.8);
   const part = (w, h, d, x, tone) => {
-    const g = round(w, h, d, 0.0028, 1).translate(x, 0, d / 2);
+    const g = faceBevel(w, h, d, .0028).translate(x, 0, d / 2);
     const n = g.attributes.position.count;
     g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(tone), 3));
     return g;
