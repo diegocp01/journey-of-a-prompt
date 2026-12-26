@@ -56,6 +56,13 @@ export function createNarration(status) {
       if (phase === "ended" || phase === "error") return Infinity;
       return phase === "playing" ? audio.currentTime : 0;
     },
+    // Let the camera reach its subject before the first play request.
+    // From that point, hold the shot while the recording is loading or
+    // rebuffering. A failed recording must still let the tour continue.
+    get holdingScene() {
+      return phase === "starting" || phase === "blocked" ||
+        (phase === "playing" && audio.readyState < audio.HAVE_FUTURE_DATA);
+    },
     get waitingForEnd() { return phase !== "ended" && phase !== "error"; },
     get pendingCue() { return phase === "awaiting-picture" ? narrationLines[screen - 1].id : null; },
     setScreen(nextLanguage, nextScreen) {

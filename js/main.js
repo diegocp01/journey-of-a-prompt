@@ -2251,7 +2251,7 @@ function step(dt,draw){
   if(replayed && fin<2) updateRecap();
   tickCaustics(amb);
   if(ms.visible){chipWorld.tick(amb,dt);capitals.tick(amb,dt);}
-  if(!waiting){
+  if(!waiting && !narration.holdingScene){
     let nc=clock+dt*Math.min(1,rate*boost);
     if(gates.length&&nc>=gates[0].t){nc=gates[0].t;waiting=true;renderHUD();}
     clock=nc;
